@@ -1,0 +1,2483 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
+<title>安守 - 老人端大字关怀与家庭绑定高保真原型</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: '#147D73',
+            'brand-dark': '#0E5C55',
+            'brand-light': '#E7FEFC',
+            'brand-surface': '#F6F8F7',
+            danger: '#C22026',
+            'danger-hover': '#AB191E',
+            warning: '#D97706',
+            'warning-light': '#FEF3C7',
+            success: '#059669',
+            'success-light': '#ECFDF5',
+          },
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"PingFang SC"', '"Hiragino Sans GB"', '"Microsoft YaHei"', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .material-symbols-outlined.fill {
+      font-variation-settings: 'FILL' 1;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .view-screen {
+      display: none;
+      opacity: 0;
+      transition: opacity 0.2s ease-in-out;
+    }
+    .view-screen.active {
+      display: block;
+      opacity: 1;
+    }
+    /* Input focus glow */
+    .input-box:focus-within {
+      border-color: #147D73;
+      box-shadow: 0 0 0 3px rgba(20, 125, 115, 0.15);
+      background-color: #ffffff;
+    }
+    .input-box.error {
+      border-color: #C22026 !important;
+      background-color: #FDF2F2 !important;
+    }
+    /* SOS Button soft red glow */
+    .sos-glow-shadow {
+      box-shadow: 0 14px 30px -4px rgba(194, 32, 38, 0.42), 0 6px 14px -2px rgba(194, 32, 38, 0.25);
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-800 antialiased font-sans min-h-screen flex flex-col items-center justify-start p-0 md:p-6 select-none">
+<!-- 顶部原型操作中枢条 -->
+<header class="w-full max-w-[430px] bg-slate-800 text-slate-200 px-4 py-2.5 flex items-center justify-between text-xs md:rounded-t-2xl border-b border-slate-700 z-50">
+<div class="flex items-center gap-1.5 font-medium">
+<span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+<span class="text-white font-semibold">安守原型演播室</span>
+<span class="bg-brand/40 text-emerald-300 px-2 py-0.5 rounded text-[11px] border border-brand/50" id="current-screen-badge">老人端 SOS 求助</span>
+</div>
+<div class="flex items-center gap-1.5">
+<!-- 快速模式切换：长辈端 / 家属端 -->
+<button class="bg-slate-700 hover:bg-slate-600 text-slate-200 px-2 py-1 rounded transition text-[11px] flex items-center gap-1 border border-slate-600" id="mode-toggle-btn" onclick="toggleElderFamilyMode()">
+<span class="material-symbols-outlined text-[14px]">swap_horiz</span>
+<span id="mode-toggle-text">切至家属端</span>
+</button>
+<!-- 重置原型到初始大字关怀首页 -->
+<button class="p-1 hover:bg-slate-700 rounded text-slate-300" onclick="goToScreen('s10')" title="重置回老人端首页">
+<span class="material-symbols-outlined text-[16px]">restart_alt</span>
+</button>
+</div>
+</header>
+<!-- 模拟真实手机视口容器 (390 x 844/870 外框，内嵌全功能 SPA) -->
+<main class="w-full max-w-[430px] h-[870px] max-h-screen bg-[#F6F8F7] relative overflow-hidden flex flex-col shadow-2xl md:rounded-b-2xl border border-slate-700/50">
+<!-- 模拟系统状态栏 (严格对齐 09:41 信号 WiFi 电池) -->
+<div class="h-9 w-full bg-inherit px-6 flex items-center justify-between text-xs font-semibold text-slate-700 z-40 select-none">
+<span class="font-bold tracking-tight text-slate-900" id="system-time">09:41</span>
+<div class="flex items-center gap-1.5 text-slate-700">
+<span class="material-symbols-outlined text-[16px]">signal_cellular_4_bar</span>
+<span class="material-symbols-outlined text-[16px]">wifi</span>
+<span class="material-symbols-outlined text-[16px]">battery_charging_full</span>
+</div>
+</div>
+<!-- 交互提示全局 Toast -->
+<div class="fixed top-12 left-1/2 -translate-x-1/2 z-[100] transition-all duration-300 pointer-events-none scale-100 flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-xl text-xs font-medium border bg-rose-900/90 text-white border-rose-700 opacity-100 opacity-0 scale-95" id="proto-toast">
+<span class="material-symbols-outlined text-lg" id="proto-toast-icon">error</span>
+<span id="proto-toast-msg">已直拨 120 急救通道（同安社区卫生站联动）</span>
+</div>
+<!-- 停止检测高保真确认弹窗 -->
+<div class="fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-[2px] hidden items-center justify-center p-5 transition-opacity duration-200" id="camera-stop-modal">
+<div class="bg-white rounded-3xl p-5 w-full max-w-[340px] shadow-2xl border border-slate-100 flex flex-col animate-in fade-in zoom-in-95 duration-150">
+<div class="flex items-center gap-2.5 mb-2.5 text-amber-600">
+<div class="w-10 h-10 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-2xl text-amber-600">videocam_off</span>
+</div>
+<div>
+<h3 class="text-sm font-bold text-slate-800">确认停止摄像头检测？</h3>
+<p class="text-[11px] text-slate-400">守护安全提醒</p>
+</div>
+</div>
+<div class="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-3 text-xs text-slate-700 leading-relaxed mb-3.5">
+<p class="text-[11px] text-amber-900 font-medium">
+            关闭摄像头实时检测后，系统将暂停客厅辅助视觉姿态预警，仅保留毫米波雷达与手动紧急求助，可能延迟对无雷达覆盖盲区姿态异常的发现。
+          </p>
+</div>
+<!-- 记住选择复选框 -->
+<label class="flex items-center gap-2 mb-4 cursor-pointer select-none text-xs text-slate-600">
+<input class="w-4 h-4 rounded text-brand focus:ring-brand border-slate-300 accent-[#147D73]" id="skip-confirm-checkbox" type="checkbox">
+<span class="text-[11px]">记住选择，下次不再提示</span>
+</label>
+<!-- 按钮操作区 -->
+<div class="grid grid-cols-2 gap-2">
+<button class="w-full py-2.5 px-3 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 active:scale-95 transition text-center" onclick="cancelStopCameraModal()" type="button">
+            取消关闭
+          </button>
+<button class="w-full py-2.5 px-3 rounded-xl bg-danger hover:bg-red-700 text-white text-xs font-bold shadow-sm shadow-danger/30 active:scale-95 transition text-center" onclick="confirmStopCameraModal()" type="button">
+            仍然关闭
+          </button>
+</div>
+</div>
+</div>
+<!-- 核心视图滚动视口 -->
+<div class="flex-1 overflow-y-auto no-scrollbar relative" id="screens-container">
+<!-- ================= S10: 老人端首页 (大字关怀模式 - 1:1对齐参考图01) ================= -->
+<section class="view-screen p-4 pb-12 bg-[#F6F8F7]" id="screen-s10">
+<!-- 1. 第一行药丸操作栏 -->
+<div class="flex items-center justify-between gap-3 pt-1 pb-4">
+<!-- 左侧：语音朗读按钮 -->
+<button class="flex items-center gap-2 px-4 py-2 rounded-full bg-[#E6F8F5] border border-[#BCECE4] text-[#127E73] font-bold text-sm shadow-xs active:scale-95 transition" onclick="triggerVoiceReading()">
+<span class="material-symbols-outlined text-xl text-[#127E73] fill">volume_up</span>
+<span>语音朗读</span>
+</button>
+<!-- 右侧：切回子女家属端按钮 -->
+<button class="flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200/80 text-[#127E73] font-bold text-sm shadow-xs active:scale-95 transition" onclick="goToScreen('s03')">
+<span class="material-symbols-outlined text-xl text-[#127E73]">group</span>
+<span>切回子女家属端</span>
+</button>
+</div>
+<!-- 2. 老人问候与守护卡片 -->
+<div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/60 mb-5 text-center">
+<h1 class="text-3xl font-black text-slate-900 tracking-tight mb-1" id="elder-main-greeting">您好，秀珍阿姨</h1>
+<p class="text-sm font-medium text-slate-500 mb-4" id="elder-main-subtitle">今天天气舒畅，在客厅休息很好</p>
+<!-- 内部青绿圆角框 -->
+<div class="bg-[#EDFBF8] border border-[#BDECE3] rounded-2xl p-3.5 flex items-center justify-between text-left" id="elder-guard-box">
+<div class="flex items-center gap-3">
+<!-- 呼吸绿色大圆点 -->
+<span class="relative flex h-3.5 w-3.5 shrink-0 ml-1">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+<span class="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
+</span>
+<div>
+<p class="text-base font-black text-slate-900 leading-snug" id="elder-guard-title">守护中 · 正在安全监测</p>
+<p class="text-xs text-slate-500 mt-0.5" id="elder-guard-desc">雷达感应与随身手环均在线</p>
+</div>
+</div>
+<!-- 出门散步暂停按钮 -->
+<button class="shrink-0 px-3 py-1.5 rounded-full bg-white border border-[#BDECE3] text-slate-700 font-bold text-xs shadow-xs active:scale-95 transition hover:bg-slate-50" id="elder-pause-btn" onclick="toggleWalkPause()">
+出门散步暂停
+</button>
+</div>
+</div>
+<!-- 3. 核心紧急求助区域 (最醒目大按钮) -->
+<div class="mb-5 text-center">
+<p class="text-[15px] font-bold text-slate-800 mb-2.5">遇有任何身体不适或摔倒擦伤</p>
+<!-- 超大醒目圆角红色主按钮 -->
+<button class="w-full bg-[#C22026] hover:bg-[#AB191E] text-white rounded-3xl py-5 px-4 flex flex-col items-center justify-center sos-glow-shadow active:scale-[0.98] transition cursor-pointer" onclick="goToScreen('s11')">
+<div class="flex items-center justify-center gap-2 mb-2">
+<span class="font-black text-2xl tracking-wider">sos</span>
+<span class="font-black text-3xl tracking-tight">我 需要 帮助</span>
+</div>
+<!-- 按钮内胶囊标签 -->
+<div class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#991419]/90 text-white text-xs font-semibold shadow-inner">
+<span class="material-symbols-outlined text-sm">call</span>
+<span>轻按立即呼叫大儿子建国与预案医生</span>
+</div>
+</button>
+<p class="text-xs text-slate-400 mt-2 font-medium">如不小心按错，系统将在5秒内提供无责任一键取消</p>
+</div>
+<!-- 4. 日常联系人卡片 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/70 mb-3.5 flex items-center justify-between cursor-pointer hover:border-brand/40 active:scale-[0.99] transition" onclick="showToast('正在呼叫：张建国 (大儿子)...', 'success')">
+<div class="flex items-center gap-3.5">
+<div class="w-12 h-12 rounded-full bg-[#D4F4ED] flex items-center justify-center text-[#127E73] shrink-0">
+<span class="material-symbols-outlined text-2xl fill">call</span>
+</div>
+<div>
+<p class="text-xs text-slate-400 font-medium">日常联系家人</p>
+<p class="text-lg font-bold text-slate-900 mt-0.5">呼叫 张建国 (大儿子)</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-slate-400 text-2xl">chevron_right</span>
+</div>
+<!-- 5. 家中设备状态卡片 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/70 mb-4 flex items-center justify-between cursor-pointer hover:border-brand/40 active:scale-[0.99] transition" onclick="goToScreen('s08')">
+<div class="flex items-center gap-3.5">
+<div class="w-12 h-12 rounded-full bg-[#D4F4ED] flex items-center justify-center text-[#127E73] shrink-0">
+<span class="material-symbols-outlined text-2xl fill">verified_user</span>
+</div>
+<div>
+<p class="text-xs font-bold text-emerald-700 flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+<span>家中设备都正常</span>
+</p>
+<p class="text-base font-bold text-slate-900 mt-0.5">客厅毫米波雷达在线 · 手环电量 92%</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-slate-400 text-2xl">chevron_right</span>
+</div>
+</section>
+<!-- ================= S11: 老人端 SOS 紧急求助/呼叫家人页面 (1:1对齐参考图02) ================= -->
+<section class="view-screen p-5 pb-10 bg-[#F6F8F7] active" id="screen-s11">
+<!-- 顶部导航栏 -->
+<div class="flex items-center justify-between mb-4">
+<button class="p-1 -ml-1 text-slate-700 hover:bg-slate-200 rounded-full active:scale-95 transition" onclick="goToScreen('s10')">
+<span class="material-symbols-outlined text-2xl">arrow_back</span>
+</button>
+<h2 class="text-lg font-black text-slate-900 tracking-tight">紧急求助 / 呼叫家人</h2>
+<div class="w-3 h-3 rounded-full bg-emerald-500"></div>
+</div>
+<!-- 顶部提示条 -->
+<div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-center mb-5">
+<p class="text-sm font-bold text-amber-900">身体难受或跌倒？请立即按下圆钮</p>
+</div>
+<!-- 核心圆形求助按钮与光晕 -->
+<div class="flex flex-col items-center justify-center my-3 mb-4">
+<div class="relative w-48 h-48 rounded-full bg-rose-100 flex items-center justify-center p-3 shadow-lg">
+<button class="w-full h-full rounded-full bg-gradient-to-b from-[#D9383A] to-[#C22026] text-white flex flex-col items-center justify-center shadow-md active:scale-95 transition hover:brightness-105 border-4 border-white" onclick="triggerSosSend()">
+<span class="text-3xl font-black mb-1">*</span>
+<span class="text-2xl font-black tracking-wider">点击求助</span>
+<span class="text-xs text-rose-100 mt-1">按住3秒防误触</span>
+</button>
+</div>
+<p class="text-xs text-slate-600 mt-3 font-medium flex items-center gap-1">
+<span class="material-symbols-outlined text-sm text-brand">notifications_active</span>
+<span>按下后自动同步提醒家人</span>
+</p>
+<button class="mt-2 text-xs text-slate-500 bg-white border border-slate-200 rounded-full px-3 py-1 hover:bg-slate-50 active:scale-95" onclick="cancelSosHelp()">
+若误碰：轻点此处取消求助 (5秒内可撤回)
+</button>
+</div>
+<!-- 求助状态模拟预览卡片 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 mb-4">
+<div class="flex items-center justify-between mb-3">
+<span class="text-xs font-bold text-slate-800">求助状态模拟预览</span>
+<span class="text-[11px] text-slate-400 bg-slate-100 px-2 py-0.5 rounded">交互原型</span>
+</div>
+<div class="grid grid-cols-3 gap-1.5 text-xs font-bold mb-3">
+<button class="py-1.5 px-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-600" id="step-btn-1" onclick="switchSosStep(1)">① 正在发送</button>
+<button class="py-1.5 px-2 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800" id="step-btn-2" onclick="switchSosStep(2)">② 家属已收到</button>
+<button class="py-1.5 px-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-600" id="step-btn-3" onclick="switchSosStep(3)">③ 发送异常</button>
+</div>
+<div class="bg-emerald-50 border border-emerald-200/80 rounded-xl p-3 text-xs" id="sos-step-content">
+<div class="flex items-center justify-between text-emerald-900 font-bold mb-1">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-sm">check_circle</span>
+<span id="sos-step-title">大儿子建国已收到求助</span>
+</span>
+<span class="text-[10px] text-emerald-700 font-mono">09:16:12</span>
+</div>
+<p class="text-emerald-800 text-[11px] leading-relaxed" id="sos-step-desc">长子手机已振铃响应，正在连线通话中，请阿姨稍候保持平静。</p>
+</div>
+</div>
+<!-- 底部一键呼叫与急救按钮 -->
+<div class="space-y-2.5">
+<button class="w-full bg-[#127E73] hover:bg-[#0D635B] text-white rounded-2xl p-3.5 flex items-center justify-between active:scale-95 transition" onclick="showToast('正在一键呼叫大儿子建国...', 'success')">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-xl fill">call</span>
+<span class="text-sm font-bold">大儿子 · 张建国 (138 **** 5678)</span>
+</div>
+<span class="text-xs bg-white/20 px-2.5 py-1 rounded-full font-bold">一键呼叫</span>
+</button>
+<button class="w-full bg-[#C22026] hover:bg-red-700 text-white rounded-2xl p-3.5 flex items-center justify-between active:scale-95 transition" onclick="showToast('已直拨 120 急救通道（同安社区卫生站联动）', 'warning')">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-xl">local_hospital</span>
+<span class="text-sm font-bold">急救医生 (同安社区卫生站联动)</span>
+</div>
+<span class="text-xs bg-white/20 px-2.5 py-1 rounded-full font-bold">一件呼叫</span>
+</button>
+</div>
+</section>
+<!-- ================= S01: 欢迎与登录 (含家属端绑定与监测端直达) ================= -->
+<section class="view-screen p-5 pb-10" id="screen-s01">
+<div class="flex justify-between items-center mb-2">
+<span class="text-[11px] font-medium text-slate-400">版本 v2.4.0 守护在线</span>
+<button class="inline-flex items-center gap-1 text-xs px-3 py-1 rounded-full bg-white text-slate-600 border border-slate-200 shadow-sm active:scale-95" onclick="goToScreen('s10')">
+<span class="material-symbols-outlined text-sm text-brand">text_fields</span> 老人大字模式
+          </button>
+</div>
+<div class="flex flex-col items-center text-center mt-2 mb-5">
+<div class="w-16 h-16 rounded-2xl bg-brand-light border border-teal-200 flex items-center justify-center text-brand mb-2.5 shadow-sm">
+<span class="material-symbols-outlined text-4xl fill text-brand">shield</span>
+</div>
+<div class="inline-flex items-center gap-1 text-[11px] text-brand font-medium bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200 mb-1.5">
+<span class="material-symbols-outlined text-xs">lock</span> 毫米波雷达 &amp; 端侧隐私守护
+          </div>
+<h1 class="text-2xl font-bold text-slate-800 tracking-tight">安守</h1>
+<p class="text-sm text-brand font-semibold mt-0.5">让关心及时一点</p>
+<p class="text-xs text-slate-500 mt-1">独居老人异常姿态预警与居家协同平台</p>
+</div>
+<!-- 身份模式选择卡片 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 mb-4">
+<div class="text-xs font-bold text-slate-700 mb-2 flex items-center gap-1.5">
+<span class="material-symbols-outlined text-brand text-sm">switch_account</span>
+            请选择登录身份进入系统
+          </div>
+<div class="grid grid-cols-2 gap-2.5 mb-3">
+<!-- 家属端选项 -->
+<div class="p-3 rounded-xl border-2 border-brand bg-teal-50/60 cursor-pointer flex flex-col justify-between transition-all" id="role-card-family" onclick="selectLoginRole('family')">
+<div class="flex items-center justify-between mb-1.5">
+<span class="material-symbols-outlined text-brand text-xl">favorite</span>
+<span class="material-symbols-outlined text-brand text-sm fill" id="role-dot-family">radio_button_checked</span>
+</div>
+<p class="text-xs font-bold text-slate-800">我是家属 / 照护人</p>
+<p class="text-[10px] text-slate-500 mt-0.5">绑定专属编码实时看护</p>
+</div>
+<!-- 监测端建档选项 -->
+<div class="p-3 rounded-xl border border-slate-200 bg-white hover:border-brand/40 cursor-pointer flex flex-col justify-between transition-all" id="role-card-monitor" onclick="selectLoginRole('monitor')">
+<div class="flex items-center justify-between mb-1.5">
+<span class="material-symbols-outlined text-slate-600 text-xl">meeting_room</span>
+<span class="material-symbols-outlined text-slate-400 text-sm" id="role-dot-monitor">radio_button_unchecked</span>
+</div>
+<p class="text-xs font-bold text-slate-800">居室监测端 / 建档</p>
+<p class="text-[10px] text-slate-500 mt-0.5">创建老人档案生成编码</p>
+</div>
+</div>
+<!-- 登录表单 -->
+<div class="space-y-3">
+<div>
+<label class="block text-xs font-medium text-slate-600 mb-1">手机号码</label>
+<div class="input-box flex items-center border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 transition">
+<span class="text-xs font-bold text-slate-600 mr-2 border-r border-slate-300 pr-2">+86</span>
+<input class="w-full bg-transparent text-sm font-medium text-slate-800 outline-none" id="login-phone" maxlength="11" placeholder="请输入手机号" type="tel" value="138 0013 8000">
+</div>
+</div>
+<div>
+<label class="block text-xs font-medium text-slate-600 mb-1">短信验证码</label>
+<div class="flex items-center gap-2">
+<div class="input-box flex-1 border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 transition">
+<input class="w-full bg-transparent text-sm font-medium text-slate-800 outline-none tracking-wider" id="login-code" maxlength="6" placeholder="6位验证码" type="text" value="882031">
+</div>
+<button class="text-xs font-semibold px-3 py-2 rounded-xl bg-teal-50 text-brand border border-teal-200 hover:bg-teal-100 active:scale-95 whitespace-nowrap" onclick="sendLoginSms()" type="button">
+                  重新获取
+                </button>
+</div>
+</div>
+<!-- 登录按钮 -->
+<button class="w-full min-h-[46px] bg-brand hover:bg-brand-dark text-white font-semibold rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm shadow-brand/30 active:scale-[0.98] transition mt-1" id="login-submit-btn" onclick="handleLoginSubmit()">
+<span id="login-btn-text">登录并前往家庭绑定</span>
+<span class="material-symbols-outlined text-base">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- 隐私与快捷测试说明 -->
+<div class="bg-teal-50/70 border border-teal-100 rounded-xl p-3 flex items-start gap-2 text-xs text-slate-600 mb-3">
+<span class="material-symbols-outlined text-brand text-base mt-0.5">verified_user</span>
+<p class="leading-relaxed text-[11px]">
+            现有预置家庭测试数据：家庭编码 <span class="font-mono font-bold text-brand bg-white px-1.5 py-0.5 rounded border border-teal-200">ANSHOU-8891</span>，老人姓名 <span class="font-bold text-slate-800">王秀珍</span>（可直接用于家属端绑定体验）。
+          </p>
+</div>
+<div class="text-center text-xs text-slate-400">
+          紧急遇险呼叫？<button class="text-danger font-semibold ml-1 underline underline-offset-2" onclick="showToast('原型演示：已模拟调起 120 急救专线通道', 'warning')">直拨急救通道 (120)</button>
+</div>
+</section>
+<!-- ================= S02: 监测端入口 - 创建老人档案与生成家庭编码 ================= -->
+<section class="view-screen p-5 pb-10" id="screen-s02">
+<!-- 顶部导航 -->
+<div class="flex items-center justify-between mb-3">
+<button class="p-1 rounded-full text-slate-600 hover:bg-slate-200" onclick="goToScreen('s01')">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h2 class="text-base font-bold text-slate-800">监测端 · 创建老人档案</h2>
+<button class="text-xs text-brand font-medium" onclick="showToast('监测端通常安装于老人居室平板或智能屏', 'info')">设备说明</button>
+</div>
+<!-- 说明横幅 -->
+<div class="bg-teal-50 border border-teal-200/80 rounded-xl p-3 text-xs text-brand mb-4">
+<p class="font-bold flex items-center gap-1 mb-0.5">
+<span class="material-symbols-outlined text-sm">hub</span> 初始化居室监测中枢
+          </p>
+<p class="text-slate-600 leading-relaxed text-[11px]">
+            登记长辈生理健康与居所信息后，系统将即时生成<strong>全网唯一家庭专属编码</strong>。家属端凭此编码与长辈姓名进行双重加密绑定。
+          </p>
+</div>
+<!-- 监测端建档表单 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3.5 mb-4">
+<!-- 1. 老人姓名 (必填，仅中文或英文) -->
+<div>
+<div class="flex items-center justify-between mb-1">
+<label class="text-xs font-bold text-slate-700 flex items-center gap-1">
+                老人真实姓名 <span class="text-danger">*</span>
+</label>
+<span class="text-[11px] text-slate-400">仅限中文或英文</span>
+</div>
+<div class="input-box border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 transition" id="box-elder-name">
+<input class="w-full bg-transparent text-sm font-medium text-slate-800 outline-none" id="elder-name-input" placeholder="例如：王秀珍 或 Mary Wang" type="text" value="王秀珍">
+</div>
+<p class="text-[11px] text-danger mt-1 hidden flex items-center gap-1" id="err-elder-name">
+<span class="material-symbols-outlined text-xs">error</span>
+<span>姓名仅允许中文汉字或英文字母（2-20位字符）</span>
+</p>
+</div>
+<!-- 2. 年龄 (必填，1-150整数) -->
+<div>
+<div class="flex items-center justify-between mb-1">
+<label class="text-xs font-bold text-slate-700 flex items-center gap-1">
+                长辈周岁年龄 <span class="text-danger">*</span>
+</label>
+<span class="text-[11px] text-slate-400">1 - 150 整数</span>
+</div>
+<div class="input-box border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 transition flex items-center justify-between" id="box-elder-age">
+<input class="w-full bg-transparent text-sm font-medium text-slate-800 outline-none" id="elder-age-input" max="150" min="1" placeholder="例如：76" step="1" type="number" value="76">
+<span class="text-xs font-semibold text-slate-400 ml-2">岁</span>
+</div>
+<p class="text-[11px] text-danger mt-1 hidden flex items-center gap-1" id="err-elder-age">
+<span class="material-symbols-outlined text-xs">error</span>
+<span>年龄必须是 1 到 150 之间的整数</span>
+</p>
+</div>
+<!-- 3. 与登记人关系 (必填) -->
+<div>
+<div class="flex items-center justify-between mb-1.5">
+<label class="text-xs font-bold text-slate-700 flex items-center gap-1">
+                与登记人关系 <span class="text-danger">*</span>
+</label>
+<span class="text-[11px] text-brand font-semibold" id="selected-relation-text">已选：父母</span>
+</div>
+<div class="grid grid-cols-4 gap-1.5 text-xs font-medium">
+<button class="relation-btn active border-2 border-brand bg-teal-50 text-brand py-2 rounded-xl text-center font-bold" onclick="selectElderRelation('父母')" type="button">父母</button>
+<button class="relation-btn border border-slate-200 bg-slate-50 text-slate-600 py-2 rounded-xl text-center" onclick="selectElderRelation('祖父母')" type="button">祖父母</button>
+<button class="relation-btn border border-slate-200 bg-slate-50 text-slate-600 py-2 rounded-xl text-center" onclick="selectElderRelation('配偶长辈')" type="button">配偶长辈</button>
+<button class="relation-btn border border-slate-200 bg-slate-50 text-slate-600 py-2 rounded-xl text-center" onclick="selectElderRelation('其他亲属')" type="button">其他</button>
+</div>
+<input id="elder-relation-input" type="hidden" value="父母">
+<p class="text-[11px] text-danger mt-1 hidden flex items-center gap-1" id="err-elder-relation">
+<span class="material-symbols-outlined text-xs">error</span>
+<span>请选择您与长辈的关系</span>
+</p>
+</div>
+<!-- 4. 居住地 (选填) -->
+<div>
+<div class="flex items-center justify-between mb-1">
+<label class="text-xs font-bold text-slate-700">居所地址与门牌号</label>
+<span class="text-[11px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">选填</span>
+</div>
+<div class="input-box border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 transition">
+<input class="w-full bg-transparent text-xs text-slate-800 outline-none" id="elder-address-input" placeholder="用于突发险情120急救联动定位" type="text" value="阳光水岸花园 12栋2单元601室">
+</div>
+</div>
+<!-- 5. 既往病史 (选填) -->
+<div>
+<div class="flex items-center justify-between mb-1">
+<label class="text-xs font-bold text-slate-700">既往慢性病与健康警示</label>
+<span class="text-[11px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">选填</span>
+</div>
+<div class="input-box border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 transition">
+<input class="w-full bg-transparent text-xs text-slate-800 outline-none" id="elder-medical-input" placeholder="如高血压、脑梗史、易头晕跌倒等" type="text" value="轻度高血压，偶发膝关节晨僵">
+</div>
+</div>
+<!-- 6. 药物/食物过敏史 (选填) -->
+<div>
+<div class="flex items-center justify-between mb-1">
+<label class="text-xs font-bold text-slate-700">过敏史备注</label>
+<span class="text-[11px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">选填</span>
+</div>
+<div class="input-box border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 transition">
+<input class="w-full bg-transparent text-xs text-slate-800 outline-none" id="elder-allergy-input" placeholder="如青霉素过敏、磺胺类过敏或无" type="text" value="青霉素皮试过敏">
+</div>
+</div>
+</div>
+<!-- 提交生成编码 -->
+<button class="w-full min-h-[48px] bg-brand hover:bg-brand-dark text-white font-semibold rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm shadow-brand/30 active:scale-[0.98] transition" onclick="handleCreateElderProfile()">
+<span class="material-symbols-outlined text-base">pin</span>
+<span>生成家庭专属编码 · 完成建档</span>
+</button>
+<p class="text-[11px] text-slate-400 text-center mt-2.5">
+          建档数据均采用端侧 AES-256 加密保存，遵循最小必要原则。
+        </p>
+</section>
+<!-- ================= S02_SUCCESS: 编码生成成功弹窗/视图 ================= -->
+<section class="view-screen p-5 pb-10" id="screen-s02-success">
+<div class="flex flex-col items-center text-center mt-4 mb-4">
+<div class="w-16 h-16 rounded-full bg-emerald-100 text-success flex items-center justify-center mb-2 shadow-sm border border-emerald-200">
+<span class="material-symbols-outlined text-3xl">check_circle</span>
+</div>
+<h2 class="text-xl font-bold text-slate-800">老人档案建立成功</h2>
+<p class="text-xs text-slate-500 mt-1">专属家庭看护编码已即时生成，请分享给家属</p>
+</div>
+<!-- 专属编码重点展示卡 -->
+<div class="bg-gradient-to-br from-teal-50 to-emerald-50 rounded-2xl p-5 border-2 border-brand/50 shadow-md mb-4 text-center">
+<span class="text-[11px] font-bold text-brand uppercase tracking-wider bg-white px-3 py-1 rounded-full border border-brand/30 shadow-xs">家庭专属看护编码</span>
+<div class="my-4">
+<p class="font-mono text-3xl font-extrabold text-brand tracking-widest select-all" id="generated-family-code-display">ANSHOU-8891</p>
+<p class="text-xs text-slate-600 mt-1.5">长辈姓名：<strong class="text-slate-800" id="generated-elder-name-display">王秀珍</strong></p>
+</div>
+<div class="flex gap-2">
+<button class="flex-1 py-2.5 bg-brand text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95" onclick="copyGeneratedCode()">
+<span class="material-symbols-outlined text-sm">content_copy</span>
+<span>复制家庭编码</span>
+</button>
+<button class="flex-1 py-2.5 bg-white border border-brand text-brand rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95" onclick="showToast('模拟微信/短信分享家庭专属卡片', 'info')">
+<span class="material-symbols-outlined text-sm">share</span>
+<span>一键分享卡片</span>
+</button>
+</div>
+</div>
+<!-- 档案概览 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 text-xs space-y-2 mb-4">
+<div class="flex justify-between py-1 border-b border-slate-100">
+<span class="text-slate-500">年龄与关系</span>
+<span class="font-semibold text-slate-800" id="summary-age-relation">76岁 · 父母</span>
+</div>
+<div class="flex justify-between py-1 border-b border-slate-100">
+<span class="text-slate-500">居所地址</span>
+<span class="font-semibold text-slate-800 text-right truncate max-w-[200px]" id="summary-address">阳光水岸花园 12栋2单元601室</span>
+</div>
+<div class="flex justify-between py-1">
+<span class="text-slate-500">慢病与过敏</span>
+<span class="font-semibold text-slate-800 text-right truncate max-w-[200px]" id="summary-health">轻度高血压 / 青霉素过敏</span>
+</div>
+</div>
+<div class="space-y-2">
+<!-- 快捷前往家属端绑定体验 -->
+<button class="w-full min-h-[46px] bg-brand text-white font-semibold rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm active:scale-95" onclick="prefillAndGoToBind()">
+<span>前往家属端进行绑定体验</span>
+<span class="material-symbols-outlined text-base">arrow_forward</span>
+</button>
+<!-- 直接进入居室监控大屏/雷达 -->
+<button class="w-full py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl text-xs font-medium text-center active:scale-95" onclick="goToScreen('s03')">
+            以监测端模式进入居室首页
+          </button>
+</div>
+</section>
+<!-- ================= S02_BIND: 家属端输入家庭编码与老人姓名绑定 ================= -->
+<section class="view-screen p-5 pb-10" id="screen-s02-bind">
+<!-- 顶部导航 -->
+<div class="flex items-center justify-between mb-3">
+<button class="p-1 rounded-full text-slate-600 hover:bg-slate-200" onclick="goToScreen('s01')">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h2 class="text-base font-bold text-slate-800">家属端 · 绑定家庭</h2>
+<button class="text-xs text-brand font-medium" onclick="goToScreen('s02')">无编码？去建档</button>
+</div>
+<!-- 绑定指引卡 -->
+<div class="bg-teal-50 border border-teal-200/80 rounded-2xl p-4 text-xs text-brand mb-4">
+<div class="flex items-center gap-1.5 font-bold text-sm mb-1 text-slate-800">
+<span class="material-symbols-outlined text-brand">security</span>
+            双因子安全核验绑定
+          </div>
+<p class="text-slate-600 leading-relaxed text-[11px]">
+            为严密防范非授权监护与隐私泄露，家属端必须<strong>同时输入由监测端生成的家庭专属编码与老人的真实姓名</strong>，核验一致方可接入看护网络。
+          </p>
+</div>
+<!-- 绑定输入表单 -->
+<div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 space-y-4 mb-4">
+<!-- 1. 家庭专属编码 -->
+<div>
+<div class="flex items-center justify-between mb-1">
+<label class="text-xs font-bold text-slate-700 flex items-center gap-1">
+                家庭专属编码 <span class="text-danger">*</span>
+</label>
+<button class="text-[11px] text-brand font-semibold underline underline-offset-2" onclick="fillDemoCode()" type="button">
+                填入测试编码
+              </button>
+</div>
+<div class="input-box border border-slate-200 rounded-xl px-3 py-2.5 bg-slate-50 transition flex items-center" id="box-bind-code">
+<span class="material-symbols-outlined text-slate-400 text-base mr-2">tag</span>
+<input class="w-full bg-transparent text-sm font-mono font-bold text-slate-800 outline-none uppercase tracking-wider" id="bind-family-code" placeholder="例如：ANSHOU-8891" type="text" value="ANSHOU-8891">
+</div>
+<p class="text-[11px] text-danger mt-1 hidden flex items-center gap-1" id="err-bind-code">
+<span class="material-symbols-outlined text-xs">error</span>
+<span id="err-bind-code-text">请输入格式正确的家庭专属编码</span>
+</p>
+</div>
+<!-- 2. 老人真实姓名 -->
+<div>
+<div class="flex items-center justify-between mb-1">
+<label class="text-xs font-bold text-slate-700 flex items-center gap-1">
+                老人真实姓名 <span class="text-danger">*</span>
+</label>
+<span class="text-[11px] text-slate-400">核对建档姓名</span>
+</div>
+<div class="input-box border border-slate-200 rounded-xl px-3 py-2.5 bg-slate-50 transition flex items-center" id="box-bind-name">
+<span class="material-symbols-outlined text-slate-400 text-base mr-2">person</span>
+<input class="w-full bg-transparent text-sm font-medium text-slate-800 outline-none" id="bind-elder-name" placeholder="请输入长辈姓名 (如：王秀珍)" type="text" value="王秀珍">
+</div>
+<p class="text-[11px] text-danger mt-1 hidden flex items-center gap-1" id="err-bind-name">
+<span class="material-symbols-outlined text-xs">error</span>
+<span id="err-bind-name-text">请输入长辈真实姓名</span>
+</p>
+</div>
+<!-- 3. 家属称谓/关系备注 (选填) -->
+<div>
+<label class="block text-xs font-semibold text-slate-700 mb-1">
+              我对长辈的称谓 (选填)
+            </label>
+<div class="flex gap-2">
+<button class="rel-tag px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-brand text-xs font-medium" onclick="setRelationTag('母亲 (王阿姨)')" type="button">母亲 (王阿姨)</button>
+<button class="rel-tag px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs" onclick="setRelationTag('父亲')" type="button">父亲</button>
+<button class="rel-tag px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs" onclick="setRelationTag('奶奶')" type="button">奶奶</button>
+</div>
+<input class="w-full mt-2 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 bg-slate-50 outline-none" id="bind-custom-remark" type="text" value="母亲 (王阿姨)">
+</div>
+<!-- 绑定错误详情反馈容器 -->
+<div class="hidden bg-rose-50 border-2 border-rose-300 rounded-xl p-3.5 text-xs text-danger transition-all" id="bind-failure-banner">
+<div class="flex items-center gap-1.5 font-bold mb-1">
+<span class="material-symbols-outlined text-base">error</span>
+<span>绑定校验未通过</span>
+</div>
+<p class="text-[11px] leading-relaxed text-rose-800" id="bind-failure-reason">
+              错误原因描述...
+            </p>
+</div>
+<!-- 确认绑定按钮 -->
+<button class="w-full min-h-[48px] bg-brand hover:bg-brand-dark text-white font-semibold rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm shadow-brand/30 active:scale-[0.98] transition" id="btn-do-bind" onclick="handleFamilyBindSubmit()">
+<span class="material-symbols-outlined text-base">link</span>
+<span>核验身份 · 绑定并进入首页</span>
+</button>
+</div>
+<!-- 帮助指引 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 text-xs space-y-2">
+<p class="font-bold text-slate-700">常见绑定问题：</p>
+<div class="text-[11px] text-slate-500 space-y-1">
+<p>• <strong>找不到编码？</strong> 请长辈或现场安装人员在老人平板/智能屏首页点击“查看专属看护码”。</p>
+<p>• <strong>姓名不匹配？</strong> 需与最初在监测端录入的姓名完全一致（支持繁简对应与英文字母大小写匹配）。</p>
+</div>
+</div><div class="bg-slate-100 border border-slate-200/80 rounded-2xl p-3 text-xs text-slate-500 space-y-1 mt-3"><div class="flex items-center gap-1.5 font-bold text-slate-700 text-[11px]"><span class="material-symbols-outlined text-sm text-slate-500">info</span><span>系统架构提示</span></div><p class="text-[11px] leading-relaxed text-slate-500">原型演示环境已内置本地模拟校验。生产部署环境中，双因子绑定将严格通过云端微服务及 JWT 安全令牌下发鉴权，确保跨端数据隔离与防重放。</p></div>
+</section>
+<!-- ================= S03: 家属端守护首页 ================= -->
+<section class="view-screen p-5 pb-24" id="screen-s03">
+<!-- 顶部问候与长辈切换 -->
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-2.5">
+<div class="relative cursor-pointer" onclick="goToScreen('s14')">
+<div class="w-11 h-11 rounded-full bg-teal-200 border-2 border-brand overflow-hidden flex items-center justify-center text-brand font-bold text-sm">
+<span id="home-avatar-name">秀珍</span>
+</div>
+<span class="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-white rounded-full"></span>
+</div>
+<div>
+<div class="flex items-center gap-1 cursor-pointer" onclick="showToast('已绑定家庭编码：' + (activeFamilyData.code || 'ANSHOU-8891'), 'info')">
+<span class="text-sm font-bold text-slate-800" id="home-elder-title">王秀珍阿姨 · 客厅检测中</span>
+<span class="material-symbols-outlined text-sm text-slate-500">arrow_drop_down</span>
+</div>
+<p class="text-xs text-slate-500" id="home-relation-subtitle">早上好，张先生 (父母 · 守护人)</p>
+</div>
+</div>
+<div class="flex items-center gap-1">
+<button class="p-2 rounded-full text-brand bg-white border border-slate-200 shadow-sm active:scale-95" onclick="simulateCallElder()" title="一键电话核实">
+<span class="material-symbols-outlined text-lg">call</span>
+</button>
+<button class="p-2 rounded-full text-slate-700 bg-white border border-slate-200 shadow-sm relative active:scale-95" onclick="goToScreen('s04')" title="警报通知">
+<span class="material-symbols-outlined text-lg">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 bg-danger rounded-full" id="unread-alert-dot"></span>
+</button>
+</div>
+</div>
+<!-- 住所守护横幅 -->
+<div class="bg-teal-50 border border-teal-200/80 rounded-xl px-3 py-2 flex items-center justify-between text-xs text-brand mb-4 font-medium">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-sm">location_on</span>
+<span id="home-address-banner">阳光水岸花园 12栋2单元601室</span>
+</div>
+<span class="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 本地AI检测已就绪
+          </span>
+</div>
+<!-- 真实摄像头姿态检测 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 mb-4">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+<span class="material-symbols-outlined text-brand">videocam</span> 实时摄像头跌倒姿态检测
+            </span>
+<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800" id="camera-status-pill">启动失败</span>
+</div>
+<div class="relative bg-slate-950 rounded-xl overflow-hidden aspect-video flex items-center justify-center mb-3">
+<video autoplay="" class="w-full h-full object-cover" id="fall-camera-video" muted="" playsinline="" style="display:none"></video>
+<canvas class="absolute inset-0 w-full h-full pointer-events-none" id="fall-camera-overlay"></canvas>
+<div class="text-center text-slate-300 p-4" id="camera-placeholder">
+<span class="material-symbols-outlined text-4xl">videocam_off</span>
+<p class="text-xs mt-2 font-medium">点击下方按钮开启真实摄像头</p>
+<p class="text-[10px] text-slate-400 mt-1">视频画面仅在当前设备浏览器端侧本地运算，严禁上传服务器</p>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-2 mb-3">
+<button class="min-h-[42px] bg-brand hover:bg-brand-dark text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition" id="camera-start-btn" onclick="startCameraDetection()">
+<span class="material-symbols-outlined text-base">play_arrow</span> 开始检测
+            </button>
+<button class="min-h-[42px] bg-slate-100 text-slate-400 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 disabled:opacity-50 opacity-50" disabled="" id="camera-stop-btn" onclick="requestStopCameraDetection()">
+<span class="material-symbols-outlined text-base">stop</span> 停止检测
+            </button>
+</div>
+<!-- 状态展示条 -->
+<div class="bg-slate-50 rounded-xl p-3 text-xs space-y-2">
+<div class="flex items-center justify-between">
+<span class="text-slate-500">运行状态</span>
+<div class="text-right">
+<span class="font-bold text-danger" id="camera-runtime-status">启动失败</span>
+<p class="text-[10px] text-rose-600 mt-0.5" id="camera-fail-reason">未获得摄像头授权或被拒绝</p>
+</div>
+</div>
+<div class="flex items-center justify-between border-t border-slate-200/60 pt-2">
+<span class="text-slate-500">姿态识别</span>
+<span class="text-slate-500 bg-slate-100 font-medium px-2 py-0.5 rounded text-[11px]" id="pose-status">未启动</span>
+</div>
+</div>
+<p class="text-[10px] text-slate-400 mt-2 leading-relaxed">提示：这是辅助演示功能，侧身、坐下或遮挡可能造成误报/漏报，不能替代专业跌倒报警设备。请先获得被监测者同意。</p>
+</div>
+<!-- 真实检测事件卡：仅在本地识别到异常时显示 -->
+<div aria-live="polite" class="hidden bg-amber-50/95 border-2 border-amber-300 rounded-2xl p-4 shadow-sm mb-4 transition-all" id="home-alert-card">
+<div class="flex items-start justify-between mb-2">
+<div class="flex items-center gap-1.5 text-warning font-bold text-sm">
+<span class="material-symbols-outlined text-lg animate-pulse">warning</span>
+<span>检测到疑似异常姿态</span>
+</div>
+<span class="bg-amber-100 text-amber-800 text-[11px] font-semibold px-2 py-0.5 rounded-full border border-amber-200">本地预警</span>
+</div>
+<p class="text-xs text-slate-700 leading-relaxed mb-3" id="camera-alert-message">摄像头识别到躯干倾斜超过 40°，请人工确认当前情况。</p>
+<div class="bg-white/80 rounded-xl p-2.5 border border-amber-200 text-xs text-slate-600 mb-3">
+<span id="camera-alert-time">刚刚检测到</span>
+</div>
+<button class="w-full min-h-[42px] bg-white border border-slate-300 text-slate-700 rounded-xl text-xs font-semibold active:scale-95" onclick="dismissCameraAlert()">已确认 / 关闭提示</button>
+</div>
+<!-- 老人居室即时健康与环境 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 mb-4">
+<div class="flex items-center justify-between mb-3">
+<span class="text-xs font-bold text-slate-800 flex items-center gap-1">
+<span class="material-symbols-outlined text-brand text-base">sensor_occupied</span>
+              居室环境与动静
+            </span>
+<span class="text-[11px] text-slate-400">1分钟前同步</span>
+</div>
+<div class="grid grid-cols-3 gap-2 text-center">
+<div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+<p class="text-[11px] text-slate-500 mb-0.5">当前区域</p>
+<p class="text-sm font-bold text-slate-800">客厅</p>
+<p class="text-[10px] text-emerald-600">微弱动静</p>
+</div>
+<div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+<p class="text-[11px] text-slate-500 mb-0.5">居室温度</p>
+<p class="text-sm font-bold text-slate-800">23.8°C</p>
+<p class="text-[10px] text-slate-500">适度 54%</p>
+</div>
+<div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+<p class="text-[11px] text-slate-500 mb-0.5">最近走动</p>
+<p class="text-sm font-bold text-slate-800">09:12</p>
+<p class="text-[10px] text-slate-500">约8分钟前</p>
+</div>
+</div>
+</div>
+<!-- 设备健康卡入口 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 mb-4 cursor-pointer hover:border-brand/40 transition" onclick="goToScreen('s08')">
+<div class="flex items-center justify-between mb-2">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-brand text-base">router</span>
+<span class="text-xs font-bold text-slate-800">室内守护设备 (3台在线 / 1台离线)</span>
+</div>
+<span class="text-xs text-brand font-medium flex items-center">
+              管理 <span class="material-symbols-outlined text-sm">chevron_right</span>
+</span>
+</div>
+<div class="flex items-center justify-between text-xs text-slate-600 pt-2 border-t border-slate-100">
+<span class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-emerald-500"></span> 客厅毫米波雷达 (在线)
+            </span>
+<span class="flex items-center gap-1 text-amber-700 bg-amber-50 px-2 py-0.5 rounded text-[11px]">
+<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> 次卧插座离线 (非跌倒)
+            </span>
+</div>
+</div>
+<!-- 关键生活轨迹 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 mb-2">
+<div class="flex items-center justify-between mb-3">
+<span class="text-xs font-bold text-slate-800 flex items-center gap-1">
+<span class="material-symbols-outlined text-brand text-base">timeline</span>
+              今日生活关键轨迹
+            </span>
+<button class="text-xs text-brand font-medium flex items-center" onclick="goToScreen('s07')">
+              完整记录 <span class="material-symbols-outlined text-sm">chevron_right</span>
+</button>
+</div>
+<div class="space-y-3 text-xs border-l-2 border-slate-200 ml-2 pl-3">
+<div class="relative cursor-pointer" onclick="goToScreen('s05')">
+<span class="absolute -left-[18px] top-0.5 w-2.5 h-2.5 rounded-full bg-amber-500 ring-4 ring-amber-100"></span>
+<p class="font-bold text-amber-700">09:16 疑似跌倒待确认</p>
+<p class="text-slate-500 text-[11px]">客厅雷达识别到姿态异常变化，停留超过60秒</p>
+</div>
+<div class="relative">
+<span class="absolute -left-[18px] top-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+<p class="font-medium text-slate-700">08:30 智能药盒按时服用</p>
+<p class="text-slate-400 text-[11px]">早间降压药储药仓已按时取出并关盖</p>
+</div>
+</div>
+</div>
+</section>
+<!-- ================= S04: 警报中心 / 列表 ================= -->
+<section class="view-screen p-5 pb-24" id="screen-s04">
+<div class="flex items-center justify-between mb-4">
+<div class="flex items-center gap-1.5">
+<button class="p-1 rounded-full text-slate-600 hover:bg-slate-200" onclick="goToScreen('s03')">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h2 class="text-base font-bold text-slate-800">警报中心</h2>
+</div>
+<button class="text-xs text-brand font-medium" onclick="showToast('所有已阅预警已归档', 'success')">全部已读</button>
+</div>
+<div class="grid grid-cols-3 bg-slate-200/80 p-1 rounded-xl text-xs font-semibold mb-3">
+<button class="py-1.5 rounded-lg bg-white text-brand shadow-sm">待处理 (1)</button>
+<button class="py-1.5 rounded-lg text-slate-600">处理中 (0)</button>
+<button class="py-1.5 rounded-lg text-slate-600">已处理 (18)</button>
+</div>
+<!-- 待处理高优项 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border-2 border-amber-300 cursor-pointer active:scale-[0.99] transition mb-3" onclick="goToScreen('s05')">
+<div class="flex items-center justify-between text-xs mb-2">
+<span class="inline-flex items-center gap-1 text-warning font-bold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+<span class="material-symbols-outlined text-sm">warning</span> 待人工确认 · 高优
+            </span>
+<span class="text-slate-400 font-mono">09:16 (5分钟前)</span>
+</div>
+<h3 class="text-sm font-bold text-slate-800 mb-1">疑似跌倒 · 姿态骤降待核实</h3>
+<p class="text-xs text-slate-600 mb-3">
+            长辈：王阿姨 · 来源：客厅4D毫米波雷达 (天花板吊顶)
+          </p>
+<div class="flex items-center justify-between pt-2.5 border-t border-slate-100 text-xs">
+<span class="text-brand font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-sm">assignment</span> 查看事件详情并处置
+            </span>
+<span class="material-symbols-outlined text-slate-400 text-base">chevron_right</span>
+</div>
+</div>
+<!-- 离线提示 -->
+<div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 cursor-pointer text-xs text-slate-600" onclick="goToScreen('s08')">
+<div class="flex items-center justify-between mb-1">
+<span class="font-semibold text-slate-700 flex items-center gap-1">
+<span class="material-symbols-outlined text-slate-500 text-sm">wifi_off</span>
+              次卧环境感知插座 · 信号脱机
+            </span>
+<span class="text-slate-400">昨天 22:30</span>
+</div>
+<p class="text-[11px] text-slate-500">⚠️ 系统防护提示：硬件网络离线不等同于跌倒警报，长辈当前安全无需恐慌。</p>
+</div>
+</section>
+<!-- ================= S05: 疑似跌倒事件详情 ================= -->
+<section class="view-screen p-5 pb-24" id="screen-s05">
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-1.5">
+<button class="p-1 rounded-full text-slate-600 hover:bg-slate-200" onclick="goToScreen('s04')">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h2 class="text-base font-bold text-slate-800">事件详情</h2>
+</div>
+<span class="text-xs font-mono text-slate-400">EVT-20231024-S05</span>
+</div>
+<div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 mb-4">
+<div class="flex items-center justify-between mb-1">
+<span class="text-xs font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300 flex items-center gap-1">
+<span class="material-symbols-outlined text-sm">warning</span> 疑似跌倒 · 待人工确认
+            </span>
+<span class="text-xs text-amber-700 font-mono">10分钟前</span>
+</div>
+<h3 class="text-base font-bold text-slate-900 mt-1 mb-1">王阿姨 · 客厅区域感知异常</h3>
+<p class="text-xs text-slate-700 leading-relaxed">
+            协同提示：AI 检测结果仅供辅助预警参考，非专业医疗临床诊断。请尽快通过一键电话或邻里联系老人核真实况。
+          </p>
+</div>
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5 mb-4">
+<div class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
+<span>核心处置行动</span>
+<span class="text-danger font-mono font-bold flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-danger animate-ping"></span> 处置倒计时 02:45
+            </span>
+</div>
+<button class="w-full min-h-[48px] bg-brand hover:bg-brand-dark text-white rounded-xl text-sm font-bold flex items-center justify-center gap-2 shadow-sm active:scale-95" onclick="simulateCallElder()">
+<span class="material-symbols-outlined">phone_in_talk</span>
+<span>立即电话联系老人 (王阿姨)</span>
+</button>
+<button class="w-full min-h-[48px] bg-teal-50 border border-teal-200 text-brand hover:bg-teal-100 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 active:scale-95" onclick="showToast('已确认老人安全，警报已闭环归档', 'success'); goToScreen('s03')">
+<span class="material-symbols-outlined text-emerald-600">verified</span>
+<span>确认安全 · 误触解除</span>
+</button>
+<button class="w-full min-h-[44px] bg-red-50 border border-red-200 text-danger hover:bg-red-100 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 active:scale-95" onclick="showToast('已模拟紧急升级呼叫：呼叫备用联系人与社区网格员', 'warning')">
+<span class="material-symbols-outlined text-danger">crisis_alert</span>
+<span>升级紧急求助与探访</span>
+</button>
+</div>
+</section>
+<!-- ================= S07: 历史记录 ================= -->
+<section class="view-screen p-5 pb-24" id="screen-s07">
+<div class="flex items-center justify-between mb-4">
+<div class="flex items-center gap-2">
+<button class="p-1 -ml-1 rounded-full text-slate-700 hover:bg-slate-200 active:scale-95 transition" onclick="goToScreen('s03')">
+<span class="material-symbols-outlined text-xl font-bold">arrow_back</span>
+</button>
+<h2 class="text-lg font-bold text-slate-900 tracking-tight">历史事件记录</h2>
+</div>
+<button class="text-xs font-medium text-brand hover:underline" onclick="showToast('已生成并导出脱敏数据报表', 'info')">导出记录</button>
+</div>
+<!-- 筛选标签胶囊 -->
+<div class="flex items-center gap-2 mb-4 text-xs font-medium">
+<button class="px-4 py-1.5 rounded-lg bg-brand text-white shadow-xs" onclick="showToast('已切换至近7天记录', 'info')">近7天</button>
+<button class="px-4 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition" onclick="showToast('已切换至本月记录', 'info')">本月</button>
+<button class="px-4 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition" onclick="showToast('已切换至近3个月记录', 'info')">近3个月</button>
+</div>
+<!-- 近 7 天预警与守护摘要统计卡片 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/90 mb-4">
+<div class="flex items-center justify-between mb-3">
+<h3 class="text-xs font-bold text-slate-900 tracking-tight">近 7 天预警与守护摘要</h3>
+<span class="text-[10px] text-slate-400">系统坚守客观记录原则</span>
+</div>
+<div class="grid grid-cols-3 gap-2 text-center mb-3">
+<div class="bg-[#F5F8F7] rounded-xl py-3 px-1 border border-slate-100 flex flex-col justify-center items-center">
+<p class="text-[11px] text-slate-400 mb-1">记录总计</p>
+<p class="text-lg font-black text-slate-800 leading-none">4 <span class="text-xs font-bold">次</span></p>
+</div>
+<div class="bg-[#F5F8F7] rounded-xl py-3 px-1 border border-slate-100 flex flex-col justify-center items-center">
+<p class="text-[11px] text-slate-400 mb-1">处置完成率</p>
+<p class="text-lg font-black text-emerald-600 leading-none">100%</p>
+</div>
+<div class="bg-[#F5F8F7] rounded-xl py-3 px-1 border border-slate-100 flex flex-col justify-center items-center">
+<p class="text-[11px] text-slate-400 mb-1">平均用时</p>
+<p class="text-lg font-black text-slate-800 leading-none">3.2 <span class="text-xs font-bold">分钟</span></p>
+</div>
+</div>
+<p class="text-[10px] text-slate-400 leading-relaxed">
+* 数据基于传感器触发与人工确认记录，仅供照护参考，不作为医疗诊断依据。
+</p>
+</div>
+<!-- 历史事件流 -->
+<div class="space-y-3.5">
+<!-- 事件卡片 1 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/90 cursor-pointer hover:border-brand/40 transition" onclick="goToScreen('s05')">
+<div class="flex items-center justify-between mb-1.5">
+<span class="text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/80">疑似跌倒 · 待关注</span>
+<span class="text-xs text-slate-400 font-sans">10月24日 14:28</span>
+</div>
+<h4 class="text-sm font-bold text-slate-900 mb-0.5">卫生间 · 毫米波防跌雷达</h4>
+<p class="text-xs text-slate-500 mb-2.5 leading-relaxed">触发高度差骤降 68cm，驻留超阈值</p>
+<div class="bg-emerald-50 text-emerald-800 border border-emerald-200/60 p-2.5 rounded-xl text-xs leading-relaxed flex items-start gap-1 font-medium">
+<span class="text-emerald-600 font-bold shrink-0">✓</span>
+<span>已电话核实验证安全 · 沐浴时坐凳滑移但未受伤 (处置人：张建国 · 用时4分)</span>
+</div>
+</div>
+<!-- 事件卡片 2 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/90">
+<div class="flex items-center justify-between mb-1.5">
+<span class="text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">长时间无活动 · 已升级</span>
+<span class="text-xs text-slate-400 font-sans">10月22日 19:40</span>
+</div>
+<h4 class="text-sm font-bold text-slate-900 mb-0.5">客厅 · 动态红外感应器</h4>
+<p class="text-xs text-slate-500 mb-2.5 leading-relaxed">晚餐时段连续 120 分钟未监测到走动微动</p>
+<div class="bg-slate-50 text-slate-600 border border-slate-200/80 p-2.5 rounded-xl text-xs leading-relaxed">
+已联动社区网格员上门核实：确认老人外出至邻里活动室散步，未随身佩戴手环。
+</div>
+</div>
+</div>
+</section>
+<!-- ================= S08: 设备管理 ================= -->
+<section class="view-screen p-5 pb-24" id="screen-s08">
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-1.5">
+<button class="p-1 rounded-full text-slate-600 hover:bg-slate-200" onclick="goToScreen('s10')">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h2 class="text-base font-bold text-slate-800">设备健康与管理</h2>
+</div>
+<button class="p-1 text-brand" onclick="showToast('模拟打开配网添加流程', 'info')">
+<span class="material-symbols-outlined">add_circle</span>
+</button>
+</div>
+<div class="bg-teal-50 border border-teal-200 rounded-xl p-3 text-xs text-brand mb-4">
+<p class="font-bold flex items-center gap-1 mb-0.5">
+<span class="material-symbols-outlined text-sm">security</span> 信号与告警独立解耦
+          </p>
+<p class="text-slate-600 leading-relaxed text-[11px]">
+            硬件感知信号与人体跌倒警报严格解耦。若传感器离线或电量低，仅代表设备连接中断，不等于长辈发生跌倒事故，无需恐慌。
+          </p>
+</div>
+<div class="bg-white rounded-2xl p-4 shadow-sm border-2 border-emerald-300 mb-3">
+<div class="flex items-center justify-between text-xs mb-2">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-emerald-600">radar</span>
+<span class="font-bold text-slate-800">客厅 · 4D毫米波雷达 (主中枢)</span>
+</div>
+<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">正常在线</span>
+</div>
+<p class="text-xs text-slate-500 mb-1">点云姿态实时解析中，持续守护空间 24㎡。</p>
+</div>
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 mb-3">
+<div class="flex items-center justify-between text-xs mb-2">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-brand">watch</span>
+<span class="font-bold text-slate-800">随身防跌防走失手环</span>
+</div>
+<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">电量 92%</span>
+</div>
+<p class="text-xs text-slate-500 mb-1">心率 74次/分 · 今日步数 2,340 步。</p>
+</div>
+<div class="bg-white rounded-2xl p-4 shadow-sm border-2 border-amber-300 mb-3">
+<div class="flex items-center justify-between text-xs mb-2">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-amber-600">power</span>
+<span class="font-bold text-slate-800">次卧 · 环境感知插座</span>
+</div>
+<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full">离线 42分钟</span>
+</div>
+<p class="text-xs text-slate-500 mb-2">⚠️ 设备脱机仅代表信号未通，老人安全无需慌乱。</p>
+</div>
+</section>
+<!-- ================= S09: 通知与升级规则 ================= -->
+<section class="view-screen p-5 pb-24" id="screen-s09">
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-1.5">
+<button class="p-1 rounded-full text-slate-600 hover:bg-slate-200" onclick="goToScreen('s13')">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h2 class="text-base font-bold text-slate-800">通知与升级规则</h2>
+</div>
+<button class="text-xs text-brand font-medium" onclick="showToast('规则配置已保存', 'success')">保存</button>
+</div>
+<div class="bg-teal-50 border border-teal-200/80 rounded-2xl p-3.5 text-xs text-brand mb-4">
+<p class="font-bold flex items-center gap-1 mb-0.5">
+<span class="material-symbols-outlined text-sm">tune</span> 梯度阶梯式呼叫防护
+  </p>
+<p class="text-slate-600 leading-relaxed text-[11px]">
+    发生疑似异常或跌倒高危警报时，系统将依顺位即时发起 App 强推送、专线 AI 电话和紧急联系人轮播。
+  </p>
+</div>
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3 mb-4 text-xs">
+<div class="flex items-center justify-between border-b border-slate-100 pb-2">
+<div>
+<span class="font-bold text-slate-800 block text-xs">第 1 顺位呼叫 (首选直达)</span>
+<span class="text-[11px] text-slate-400">告警发生时 0 秒立即触发</span>
+</div>
+<span class="text-brand font-semibold bg-teal-50 px-2 py-1 rounded-lg border border-teal-200">长子 · 张建国 (我)</span>
+</div>
+<p class="text-slate-500 text-[11px] leading-relaxed">包含 App 强震动高优推送、紧急短信与 95018 专线 AI 电话自动呼叫。</p>
+<div class="flex items-center justify-between border-t border-slate-100 pt-2.5">
+<div>
+<span class="font-bold text-slate-800 block text-xs">第 2 顺位升级 (超时备用)</span>
+<span class="text-[11px] text-slate-400">第 1 顺位未接听超过 3 分钟自动递增</span>
+</div>
+<span class="text-slate-700 font-medium">长女 · 张秀琴</span>
+</div>
+<div class="flex items-center justify-between border-t border-slate-100 pt-2.5">
+<div>
+<span class="font-bold text-slate-800 block text-xs">社区网格协同联动</span>
+<span class="text-[11px] text-slate-400">5 分钟无人应答联动就近网格员</span>
+</div>
+<span class="text-emerald-700 font-medium flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 已开通
+    </span>
+</div>
+</div>
+</section>
+<!-- ================= S12: 隐私与授权 ================= -->
+<section class="view-screen p-5 pb-24" id="screen-s12">
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-1.5">
+<button class="p-1 rounded-full text-slate-600 hover:bg-slate-200" onclick="goToScreen('s13')">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h2 class="text-base font-bold text-slate-800">隐私与授权中心</h2>
+</div>
+<span class="text-xs text-brand font-semibold">端侧脱敏已启用</span>
+</div>
+<div class="bg-teal-50 border border-teal-200 rounded-2xl p-4 text-xs text-brand mb-4">
+<p class="font-bold text-sm mb-1">透明与掌控承诺</p>
+<p class="text-slate-600 leading-relaxed">
+            数据优先在家庭端侧中枢加密流转，严守毫米波雷达点云与隐私最小化原则。
+          </p>
+</div>
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3 text-xs mb-4">
+<div class="flex items-center justify-between">
+<div>
+<p class="font-bold text-slate-800">本地摄像头端侧处理</p>
+<p class="text-[11px] text-slate-400">视频流仅在手机本地计算骨架，绝不上云</p>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold text-[10px]">已加密</span>
+</div>
+<div class="flex items-center justify-between border-t border-slate-100 pt-3">
+<div>
+<p class="font-bold text-slate-800">毫米波雷达纯点云守护</p>
+<p class="text-[11px] text-slate-400">完全无成像元件，杜绝起居卧室隐私外泄</p>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold text-[10px]">物理级安全</span>
+</div>
+</div>
+</section>
+<!-- ================= S13: 「我的」页面 ================= -->
+<section class="view-screen p-5 pb-24" id="screen-s13">
+<!-- 顶部导航栏 -->
+<div class="flex items-center justify-between mb-4">
+<h2 class="text-base font-bold text-slate-800">个人与家庭中心</h2>
+<span class="text-[11px] text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 font-medium flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 协同守护中
+  </span>
+</div>
+<!-- 个人名片与照护人身份 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 mb-4 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 rounded-full bg-brand text-white flex items-center justify-center font-bold text-base shadow-sm">
+        张
+      </div>
+<div>
+<p class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+          张建国
+          <span class="text-[10px] bg-teal-50 text-brand px-1.5 py-0.5 rounded border border-teal-200 font-semibold">首要守护人</span>
+</p>
+<p class="text-xs text-slate-500 mt-0.5">138 **** 8000 · 实名已核验</p>
+</div>
+</div>
+<button class="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100" onclick="showToast('个人资料已最新', 'info')" title="修改个人资料">
+<span class="material-symbols-outlined text-lg">edit</span>
+</button>
+</div>
+<!-- 家庭名片卡 -->
+<div class="bg-gradient-to-r from-teal-800 to-brand text-white rounded-2xl p-4 shadow-md mb-4 relative overflow-hidden">
+<div class="absolute -right-6 -bottom-6 w-24 h-24 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-semibold text-teal-100 flex items-center gap-1">
+<span class="material-symbols-outlined text-sm">home</span> 家庭看护专属编码
+      </span>
+<span class="text-[11px] bg-teal-900/60 px-2 py-0.5 rounded-full border border-teal-400/30 font-medium">连续守护 218 天</span>
+</div>
+<div class="flex items-center justify-between">
+<div>
+<p class="font-mono text-xl font-bold tracking-wider select-all" id="profile-family-code-display">ANSHOU-8891</p>
+<p class="text-[11px] text-teal-100 mt-0.5" id="profile-family-address-display">阳光水岸花园 12栋2单元601室</p>
+</div>
+<button class="px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-medium flex items-center gap-1 backdrop-blur-sm active:scale-95 transition" onclick="copyFamilyCodeFromProfile()">
+<span class="material-symbols-outlined text-sm">content_copy</span>
+<span>复制</span>
+</button>
+</div>
+</div>
+<!-- 长辈档案管理 -->
+<div class="mb-4">
+<p class="text-xs font-bold text-slate-500 px-1 mb-2">长辈档案管理</p>
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/90 cursor-pointer hover:border-brand/50 active:scale-[0.99] transition" onclick="goToScreen('s14')">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-11 h-11 rounded-2xl bg-teal-50 border border-teal-200 flex items-center justify-center text-brand shrink-0">
+<span class="material-symbols-outlined text-2xl">elderly</span>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<h3 class="text-sm font-bold text-slate-800" id="profile-elder-name">王秀珍 阿姨</h3>
+<span class="text-[10px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded-full font-medium border border-emerald-200 flex items-center gap-0.5">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> 实时守护中
+                  </span>
+</div>
+<p class="text-xs text-slate-500 mt-1 flex items-center gap-2">
+<span id="profile-elder-age">76 岁</span>
+<span class="text-slate-300">|</span>
+<span id="profile-elder-relation">母亲 (王阿姨)</span>
+<span class="text-slate-300">|</span>
+<span class="text-slate-500 truncate max-w-[120px]" id="profile-elder-health">轻度高血压</span>
+</p>
+</div>
+</div>
+<div class="flex items-center gap-1 text-brand font-medium text-xs">
+<span>查看档案</span>
+<span class="material-symbols-outlined text-base">chevron_right</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 需求2整合入口列表 -->
+<div class="mb-4 space-y-2">
+<p class="text-xs font-bold text-slate-500 px-1 mb-1">系统设置与防护</p>
+<!-- 1. 通知与升级规则 -->
+<div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex items-center justify-between cursor-pointer hover:border-brand/40 active:scale-[0.99] transition" onclick="goToScreen('s09')">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-700">
+<span class="material-symbols-outlined text-xl text-brand">tune</span>
+</div>
+<div>
+<p class="text-xs font-bold text-slate-800">通知与升级规则</p>
+<p class="text-[11px] text-slate-500">紧急呼叫第1顺位、告警多端推送升级</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-slate-400 text-base">chevron_right</span>
+</div>
+<!-- 2. 隐私与授权管理 -->
+<div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex items-center justify-between cursor-pointer hover:border-brand/40 active:scale-[0.99] transition" onclick="goToScreen('s12')">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-700">
+<span class="material-symbols-outlined text-xl text-brand">shield</span>
+</div>
+<div>
+<p class="text-xs font-bold text-slate-800">隐私与授权管理</p>
+<p class="text-[11px] text-slate-500">端侧脱敏运算、雷达点云物理级隐私承诺</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-slate-400 text-base">chevron_right</span>
+</div>
+<!-- 3. 家庭成员与应急顺位 -->
+<div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex items-center justify-between cursor-pointer hover:border-brand/40 active:scale-[0.99] transition" onclick="showToast('已绑定家庭成员：张建国 (首位)、张秀琴 (第二位)', 'info')">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-700">
+<span class="material-symbols-outlined text-xl text-brand">group</span>
+</div>
+<div>
+<p class="text-xs font-bold text-slate-800">家庭成员与应急顺位</p>
+<p class="text-[11px] text-slate-500">已接入 2 名直系亲属，1 处社区网格员备用</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-slate-400 text-base">chevron_right</span>
+</div>
+</div>
+<!-- 账户与重绑操作 -->
+<div class="space-y-2 text-xs">
+<button class="w-full p-3.5 bg-white rounded-2xl border border-slate-200 font-medium text-slate-700 flex items-center justify-between hover:bg-slate-50 active:scale-95 transition" onclick="goToScreen('s02-bind')">
+<span class="flex items-center gap-2">
+<span class="material-symbols-outlined text-slate-500 text-base">link</span>
+<span>切换 / 重新绑定家庭编码</span>
+</span>
+<span class="material-symbols-outlined text-slate-400 text-base">chevron_right</span>
+</button>
+<button class="w-full p-3.5 bg-white rounded-2xl border border-red-200 text-danger font-semibold flex items-center justify-center gap-1 hover:bg-rose-50 active:scale-95 transition" onclick="goToScreen('s01')">
+<span class="material-symbols-outlined text-base">logout</span>
+<span>退出当前账号</span>
+</button>
+</div>
+</section>
+<!-- ================= S14: 老人档案信息与编辑 ================= -->
+<section class="view-screen p-5 pb-24" id="screen-s14">
+<!-- 顶部导航栏 -->
+<div class="flex items-center justify-between mb-4">
+<div class="flex items-center gap-1.5">
+<button class="p-1 rounded-full text-slate-600 hover:bg-slate-200 active:scale-95" onclick="goToScreen('s13')">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h2 class="text-base font-bold text-slate-800">老人档案信息</h2>
+</div>
+<div class="flex items-center gap-2">
+<!-- 编辑态切换按钮 -->
+<button class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-teal-50 text-brand border border-teal-200 hover:bg-teal-100 active:scale-95 transition" id="elder-edit-toggle-btn" onclick="toggleElderEditMode()">
+<span id="elder-edit-btn-text">编辑资料</span>
+</button>
+</div>
+</div>
+<!-- 顶部守护状态与专属编码横幅 -->
+<div class="bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 rounded-2xl p-4 mb-4">
+<div class="flex items-center justify-between mb-2">
+<span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-white px-2.5 py-0.5 rounded-full border border-emerald-200 shadow-2xs">
+<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        已绑定 · 实时守护中
+      </span>
+<span class="text-[11px] text-slate-500 font-medium">双因子端侧加密</span>
+</div>
+<div class="flex items-center justify-between bg-white/90 rounded-xl p-3 border border-teal-100">
+<div>
+<p class="text-[10px] text-slate-400 font-medium">家庭专属看护编码 (只读)</p>
+<p class="font-mono text-base font-extrabold text-brand tracking-wider" id="detail-elder-code">ANSHOU-8891</p>
+</div>
+<button class="px-2.5 py-1.5 rounded-lg bg-teal-50 text-brand text-xs font-semibold border border-teal-200 hover:bg-teal-100 active:scale-95 flex items-center gap-1" onclick="copyDetailCode()">
+<span class="material-symbols-outlined text-sm">content_copy</span>
+<span>复制编码</span>
+</button>
+</div>
+</div>
+<!-- 表单卡片容器 -->
+<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/90 space-y-4 mb-4">
+<!-- 1. 老人姓名 -->
+<div>
+<div class="flex items-center justify-between mb-1">
+<label class="text-xs font-bold text-slate-700 flex items-center gap-1">
+          老人真实姓名 <span class="text-danger">*</span>
+</label>
+<span class="text-[11px] text-slate-400" id="hint-detail-name">限中英文</span>
+</div>
+<div class="p-2.5 bg-slate-50 rounded-xl text-sm font-semibold text-slate-800 border border-slate-100 view-mode-item" id="view-detail-name">王秀珍</div>
+<div class="input-box border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 transition hidden edit-mode-item" id="box-detail-name">
+<input class="w-full bg-transparent text-sm font-medium text-slate-800 outline-none" id="input-detail-name" placeholder="例如：王秀珍 或 Mary Wang" type="text" value="王秀珍">
+</div>
+<p class="text-[11px] text-danger mt-1 hidden flex items-center gap-1" id="err-detail-name">
+<span class="material-symbols-outlined text-xs">error</span>
+<span>姓名仅限中文汉字或英文字母 (2-20位)</span>
+</p>
+</div>
+<!-- 2. 周岁年龄 -->
+<div>
+<div class="flex items-center justify-between mb-1">
+<label class="text-xs font-bold text-slate-700 flex items-center gap-1">
+          长辈周岁年龄 <span class="text-danger">*</span>
+</label>
+<span class="text-[11px] text-slate-400">1 - 150 岁整数</span>
+</div>
+<div class="p-2.5 bg-slate-50 rounded-xl text-sm font-semibold text-slate-800 border border-slate-100 view-mode-item" id="view-detail-age">76 岁</div>
+<div class="input-box border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 transition hidden edit-mode-item flex items-center justify-between" id="box-detail-age">
+<input class="w-full bg-transparent text-sm font-medium text-slate-800 outline-none" id="input-detail-age" max="150" min="1" placeholder="例如：76" type="number" value="76">
+<span class="text-xs font-semibold text-slate-400 ml-2">岁</span>
+</div>
+<p class="text-[11px] text-danger mt-1 hidden flex items-center gap-1" id="err-detail-age">
+<span class="material-symbols-outlined text-xs">error</span>
+<span>年龄必须是 1 到 150 之间的整数</span>
+</p>
+</div>
+<!-- 3. 与我关系 -->
+<div>
+<div class="flex items-center justify-between mb-1">
+<label class="text-xs font-bold text-slate-700 flex items-center gap-1">
+          与我关系 <span class="text-danger">*</span>
+</label>
+<span class="text-[11px] text-brand font-medium" id="view-detail-relation-tag">已设：父母</span>
+</div>
+<div class="p-2.5 bg-slate-50 rounded-xl text-sm font-semibold text-slate-800 border border-slate-100 view-mode-item" id="view-detail-relation">父母 (母亲 (王阿姨))</div>
+<div class="hidden edit-mode-item space-y-2">
+<div class="grid grid-cols-4 gap-1.5 text-xs font-medium">
+<button class="detail-rel-btn active border-2 border-brand bg-teal-50 text-brand py-1.5 rounded-xl text-center font-bold" onclick="selectDetailRelation('父母')" type="button">父母</button>
+<button class="detail-rel-btn border border-slate-200 bg-slate-50 text-slate-600 py-1.5 rounded-xl text-center" onclick="selectDetailRelation('祖父母')" type="button">祖父母</button>
+<button class="detail-rel-btn border border-slate-200 bg-slate-50 text-slate-600 py-1.5 rounded-xl text-center" onclick="selectDetailRelation('配偶长辈')" type="button">配偶长辈</button>
+<button class="detail-rel-btn border border-slate-200 bg-slate-50 text-slate-600 py-1.5 rounded-xl text-center" onclick="selectDetailRelation('其他亲属')" type="button">其他</button>
+</div>
+<input class="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-700 bg-slate-50 outline-none" id="input-detail-relation-custom" placeholder="补充称谓（如：母亲 王阿姨）" type="text" value="母亲 (王阿姨)">
+<input id="input-detail-relation" type="hidden" value="父母">
+</div>
+</div>
+<!-- 4. 居所地址与门牌号 -->
+<div>
+<div class="flex items-center justify-between mb-1">
+<label class="text-xs font-bold text-slate-700">居住地 (用于急救联动定位)</label>
+<span class="text-[11px] text-slate-400">门牌信息</span>
+</div>
+<div class="p-2.5 bg-slate-50 rounded-xl text-xs text-slate-700 border border-slate-100 leading-relaxed view-mode-item" id="view-detail-address">阳光水岸花园 12栋2单元601室</div>
+<div class="input-box border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 transition hidden edit-mode-item">
+<input class="w-full bg-transparent text-xs text-slate-800 outline-none" id="input-detail-address" placeholder="居所门牌号与急救单元楼" type="text" value="阳光水岸花园 12栋2单元601室">
+</div>
+</div>
+<!-- 5. 既往慢病与健康警示 -->
+<div>
+<div class="flex items-center justify-between mb-1">
+<label class="text-xs font-bold text-slate-700">既往病史与健康警示</label>
+<span class="text-[11px] text-slate-400">日常监护参考</span>
+</div>
+<div class="p-2.5 bg-slate-50 rounded-xl text-xs text-slate-700 border border-slate-100 leading-relaxed view-mode-item flex flex-wrap gap-1.5" id="view-detail-medical"><span class="bg-teal-50 text-brand px-2 py-0.5 rounded text-[11px] font-medium border border-teal-200">轻度高血压</span><span class="bg-teal-50 text-brand px-2 py-0.5 rounded text-[11px] font-medium border border-teal-200">偶发膝关节晨僵</span></div>
+<div class="input-box border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 transition hidden edit-mode-item">
+<input class="w-full bg-transparent text-xs text-slate-800 outline-none" id="input-detail-medical" placeholder="如高血压、脑梗史、易头晕跌倒等" type="text" value="轻度高血压，偶发膝关节晨僵">
+</div>
+</div>
+<!-- 6. 药物/食物过敏史 -->
+<div>
+<div class="flex items-center justify-between mb-1">
+<label class="text-xs font-bold text-slate-700">药物/食物过敏史</label>
+<span class="text-[11px] text-slate-400">急救用药关键警示</span>
+</div>
+<div class="p-2.5 bg-slate-50 rounded-xl text-xs text-slate-700 border border-slate-100 leading-relaxed view-mode-item" id="view-detail-allergy"><span class="bg-rose-50 text-rose-700 px-2 py-0.5 rounded text-[11px] font-medium border border-rose-200">青霉素皮试过敏</span></div>
+<div class="input-box border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 transition hidden edit-mode-item">
+<input class="w-full bg-transparent text-xs text-slate-800 outline-none" id="input-detail-allergy" placeholder="如青霉素过敏、磺胺类过敏或无" type="text" value="青霉素皮试过敏">
+</div>
+</div>
+</div>
+<!-- 编辑态专属操作条 -->
+<div class="hidden edit-mode-item space-y-2 mb-4">
+<button class="w-full min-h-[46px] bg-brand hover:bg-brand-dark text-white font-semibold rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm shadow-brand/30 active:scale-95 transition" onclick="saveElderProfileChanges()">
+<span class="material-symbols-outlined text-base">save</span>
+<span>保存修改并同步系统</span>
+</button>
+<button class="w-full py-2.5 bg-white border border-slate-300 text-slate-600 rounded-xl text-xs font-medium text-center active:scale-95 transition" onclick="cancelElderProfileEdit()">
+        取消修改
+      </button>
+</div>
+<!-- 底部提示 -->
+<p class="text-[11px] text-slate-400 text-center leading-relaxed">
+    老人档案信息将在端侧经 AES-256 加密保存，仅用于突发摔倒预警与应急电话调度。
+  </p>
+</section>
+</div>
+<!-- 底部常驻导航 Tab 栏 (仅在家属端核心视图展示，老人端无底部导航) -->
+<nav class="h-16 bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-6 flex items-center justify-between z-40 select-none" id="family-tab-bar" style="display: none;"><button class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-slate-600 active:scale-95 transition" id="tab-s03" onclick="goToScreen('s03')">
+<span class="material-symbols-outlined text-2xl">home</span>
+<span class="text-[11px] font-medium">首页</span>
+</button>
+<button class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-slate-600 active:scale-95 transition relative" id="tab-s04" onclick="goToScreen('s04')">
+<div class="relative">
+<span class="material-symbols-outlined text-2xl">notifications</span>
+<span class="absolute -top-0.5 -right-1 w-2 h-2 bg-danger rounded-full ring-2 ring-white" id="tab-alert-dot"></span>
+</div>
+<span class="text-[11px] font-medium">警报</span>
+</button>
+<button class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-slate-600 active:scale-95 transition" id="tab-s07" onclick="goToScreen('s07')">
+<span class="material-symbols-outlined text-2xl">history</span>
+<span class="text-[11px] font-medium">记录</span>
+</button>
+<button class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-slate-600 active:scale-95 transition" id="tab-s13" onclick="goToScreen('s13')">
+<span class="material-symbols-outlined text-2xl">group</span>
+<span class="text-[11px] font-medium">我的</span>
+</button></nav>
+</main>
+<script>
+    /* =========================================================================
+       1. 全局数据存储与预设家庭库
+       ========================================================================= */
+    const registeredFamilies = {
+      'ANSHOU-8891': {
+        code: 'ANSHOU-8891',
+        elderName: '王秀珍',
+        age: 76,
+        relation: '父母',
+        relationCustom: '母亲 (王阿姨)',
+        address: '阳光水岸花园 12栋2单元601室',
+        medicalHistory: '轻度高血压，偶发膝关节晨僵',
+        allergyHistory: '青霉素皮试过敏',
+        status: 'active'
+      }
+    };
+
+    let activeFamilyData = {
+      code: 'ANSHOU-8891',
+      elderName: '王秀珍',
+      age: 76,
+      relation: '父母',
+      relationCustom: '母亲 (王阿姨)',
+      address: '阳光水岸花园 12栋2单元601室',
+      medicalHistory: '轻度高血压，偶发膝关节晨僵',
+      allergyHistory: '青霉素皮试过敏',
+      status: 'active'
+    };
+
+    let currentLoginRole = 'family';
+    let isElderEditMode = false;
+    let isWalkPaused = false; // 出门散步暂停状态
+
+    /* =========================================================================
+       2. 视图切换与路由控制
+       ========================================================================= */
+    const screenTitles = {
+      's01': '登录 / 身份选择',
+      's02': '监测端 · 创建老人档案',
+      's02-success': '监测端 · 编码生成成功',
+      's02-bind': '家属端 · 绑定家庭专属编码',
+      's03': '家属端守护首页',
+      's04': '警报中心',
+      's05': '疑似跌倒事件详情',
+      's07': '历史事件记录',
+      's08': '设备管理',
+      's09': '通知与升级规则',
+      's10': '老人端首页 (大字关怀)',
+      's11': '老人端 SOS 求助',
+      's12': '隐私与授权中心',
+      's13': '个人与家庭中心',
+      's14': '老人档案信息与编辑'
+    };
+
+    function goToScreen(screenId) {
+      document.querySelectorAll('.view-screen').forEach(screen => {
+        screen.classList.remove('active');
+      });
+
+      const target = document.getElementById('screen-' + screenId);
+      if (target) {
+        target.classList.add('active');
+        document.getElementById('screens-container').scrollTop = 0;
+      }
+
+      // 更新顶部演播室徽标
+      const badge = document.getElementById('current-screen-badge');
+      if (badge && screenTitles[screenId]) {
+        badge.innerText = screenTitles[screenId];
+      }
+
+      // 控制底部 Tab 栏显示状态 (包含家属端 s03, s04, s07, s13, s14；老人端 s10, s11 绝不显示)
+      const tabBar = document.getElementById('family-tab-bar');
+      const familyCoreTabs = ['s03', 's04', 's07', 's13', 's14'];
+      if (tabBar) {
+        if (familyCoreTabs.includes(screenId)) {
+          tabBar.style.display = 'flex';
+          updateTabHighlight(screenId === 's14' ? 's13' : screenId);
+        } else {
+          tabBar.style.display = 'none';
+        }
+      }
+
+      // 控制老人关怀模式切换按钮文案
+      const modeBtnText = document.getElementById('mode-toggle-text');
+      if (modeBtnText) {
+        modeBtnText.innerText = (screenId === 's10' || screenId === 's11') ? '切至家属端' : '切至老人端';
+      }
+
+      // 进入 s14 时刷新详情展示
+      if (screenId === 's14') {
+        renderElderProfileDetails();
+      }
+
+      // 若切入家属端首页 (s03)，自动触发检测真实摄像头（若未运行且未在启动中）
+      if (screenId === 's03') {
+        if (!cameraStream && !isStartingCamera) {
+          setTimeout(() => {
+            startCameraDetection(true);
+          }, 350);
+        }
+      }
+    }
+
+    function updateTabHighlight(screenId) {
+      const tabs = ['s03', 's04', 's07', 's13'];
+      tabs.forEach(id => {
+        const btn = document.getElementById('tab-' + id);
+        if (!btn) return;
+        const icon = btn.querySelector('.material-symbols-outlined');
+        const text = btn.querySelector('span:last-child');
+        if (id === screenId) {
+          btn.className = 'flex flex-col items-center gap-0.5 text-brand active:scale-95 transition';
+          if (icon) icon.classList.add('fill');
+          if (text) text.className = 'text-[11px] font-bold';
+        } else {
+          btn.className = 'flex flex-col items-center gap-0.5 text-slate-400 hover:text-slate-600 active:scale-95 transition';
+          if (icon) icon.classList.remove('fill');
+          if (text) text.className = 'text-[11px] font-medium';
+        }
+      });
+    }
+
+    function toggleElderFamilyMode() {
+      const currentActive = document.querySelector('.view-screen.active');
+      if (currentActive && (currentActive.id === 'screen-s10' || currentActive.id === 'screen-s11')) {
+        goToScreen('s03');
+      } else {
+        goToScreen('s10');
+      }
+    }
+
+    /* =========================================================================
+       3. 全局反馈与 Toast
+       ========================================================================= */
+    let toastTimer = null;
+    function showToast(msg, type = 'info') {
+      const toast = document.getElementById('proto-toast');
+      const icon = document.getElementById('proto-toast-icon');
+      const text = document.getElementById('proto-toast-msg');
+
+      if (!toast || !icon || !text) return;
+
+      text.innerText = msg;
+      toast.className = 'fixed top-12 left-1/2 -translate-x-1/2 z-[100] transition-all duration-300 pointer-events-none scale-100 flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-xl text-xs font-medium border';
+
+      if (type === 'success') {
+        toast.classList.add('bg-emerald-900/90', 'text-white', 'border-emerald-700', 'opacity-100');
+        icon.innerText = 'check_circle';
+      } else if (type === 'warning' || type === 'error') {
+        toast.classList.add('bg-rose-900/90', 'text-white', 'border-rose-700', 'opacity-100');
+        icon.innerText = 'error';
+      } else {
+        toast.classList.add('bg-slate-900/95', 'text-white', 'border-slate-700', 'opacity-100');
+        icon.innerText = 'info';
+      }
+
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'scale-95');
+      }, 2600);
+    }
+
+    /* =========================================================================
+       4. 老人端大字首页专属交互 (语音朗读、出门散步暂停、SOS状态流转)
+       ========================================================================= */
+    function triggerVoiceReading() {
+      const readText = "您好王阿姨，今天天气舒畅，在客厅休息很好。当前守护中，正在安全监测，雷达感应与随身手环均在线。遇有任何身体不适或摔倒擦伤，请按红色大按钮求助。";
+      showToast('🔊 正在为您语音朗读当前屏幕内容...', 'info');
+
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(readText);
+        utter.lang = 'zh-CN';
+        utter.rate = 0.9;
+        window.speechSynthesis.speak(utter);
+      }
+    }
+
+    function toggleWalkPause() {
+      const btn = document.getElementById('elder-pause-btn');
+      const title = document.getElementById('elder-guard-title');
+      const desc = document.getElementById('elder-guard-desc');
+      const box = document.getElementById('elder-guard-box');
+
+      isWalkPaused = !isWalkPaused;
+      if (isWalkPaused) {
+        btn.innerText = '恢复安全监测';
+        btn.className = 'shrink-0 px-3 py-1.5 rounded-full bg-amber-500 text-white font-bold text-xs shadow-xs active:scale-95 transition';
+        title.innerText = '外出散步中 · 室内雷达已暂停';
+        desc.innerText = '防走失手环仍在室外在线守护中';
+        box.className = 'bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-center justify-between text-left';
+        showToast('已暂停室内雷达报警（散步模式已生效，手环仍在看护中）', 'info');
+      } else {
+        btn.innerText = '出门散步暂停';
+        btn.className = 'shrink-0 px-3 py-1.5 rounded-full bg-white border border-[#BDECE3] text-slate-700 font-bold text-xs shadow-xs active:scale-95 transition hover:bg-slate-50';
+        title.innerText = '守护中 · 正在安全监测';
+        desc.innerText = '雷达感应与随身手环均在线';
+        box.className = 'bg-[#EDFBF8] border border-[#BDECE3] rounded-2xl p-3.5 flex items-center justify-between text-left';
+        showToast('已恢复室内雷达与手环全屋安全守护！', 'success');
+      }
+    }
+
+    function switchSosStep(stepNum) {
+      const b1 = document.getElementById('step-btn-1');
+      const b2 = document.getElementById('step-btn-2');
+      const b3 = document.getElementById('step-btn-3');
+      const container = document.getElementById('sos-step-content');
+      const title = document.getElementById('sos-step-title');
+      const desc = document.getElementById('sos-step-desc');
+
+      [b1, b2, b3].forEach(b => {
+        b.className = 'py-1.5 px-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-600';
+      });
+
+      if (stepNum === 1) {
+        b1.className = 'py-1.5 px-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-800';
+        container.className = 'bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs';
+        title.innerText = '正在联络直系家属...';
+        desc.innerText = '系统正通过专用高优通道发送跌倒SOS警报，预计3秒内连通。';
+      } else if (stepNum === 2) {
+        b2.className = 'py-1.5 px-2 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800';
+        container.className = 'bg-emerald-50 border border-emerald-200/80 rounded-xl p-3 text-xs';
+        title.innerText = '大儿子建国已收到求助';
+        desc.innerText = '长子手机已振铃响应，正在连线通话中，请阿姨稍候保持平静。';
+      } else {
+        b3.className = 'py-1.5 px-2 rounded-lg border border-rose-300 bg-rose-50 text-rose-800';
+        container.className = 'bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs';
+        title.innerText = '未应答已自动升级社区网格站';
+        desc.innerText = '第1顺位电话超时未接通，系统已自动升级至同安社区网格专员前往居室核实。';
+      }
+    }
+
+    function triggerSosSend() {
+      showToast('【SOS 已发出】大儿子张建国手机已全屏强振铃响起！', 'warning');
+      switchSosStep(2);
+    }
+
+    function cancelSosHelp() {
+      showToast('已取消紧急求助，系统已向家人推送“老人误触已解除”通知', 'info');
+      setTimeout(() => {
+        goToScreen('s10');
+      }, 700);
+    }
+
+    /* =========================================================================
+       5. 登录模块交互
+       ========================================================================= */
+    function selectLoginRole(role) {
+      currentLoginRole = role;
+      const cardFamily = document.getElementById('role-card-family');
+      const cardMonitor = document.getElementById('role-card-monitor');
+      const dotFamily = document.getElementById('role-dot-family');
+      const dotMonitor = document.getElementById('role-dot-monitor');
+      const btnText = document.getElementById('login-btn-text');
+
+      if (role === 'family') {
+        cardFamily.className = 'p-3 rounded-xl border-2 border-brand bg-teal-50/60 cursor-pointer flex flex-col justify-between transition-all';
+        dotFamily.innerText = 'radio_button_checked';
+        dotFamily.className = 'material-symbols-outlined text-brand text-sm fill';
+
+        cardMonitor.className = 'p-3 rounded-xl border border-slate-200 bg-white hover:border-brand/40 cursor-pointer flex flex-col justify-between transition-all';
+        dotMonitor.innerText = 'radio_button_unchecked';
+        dotMonitor.className = 'material-symbols-outlined text-slate-400 text-sm';
+
+        btnText.innerText = '登录并前往家属端家庭绑定';
+      } else {
+        cardMonitor.className = 'p-3 rounded-xl border-2 border-brand bg-teal-50/60 cursor-pointer flex flex-col justify-between transition-all';
+        dotMonitor.innerText = 'radio_button_checked';
+        dotMonitor.className = 'material-symbols-outlined text-brand text-sm fill';
+
+        cardFamily.className = 'p-3 rounded-xl border border-slate-200 bg-white hover:border-brand/40 cursor-pointer flex flex-col justify-between transition-all';
+        dotFamily.innerText = 'radio_button_unchecked';
+        dotFamily.className = 'material-symbols-outlined text-slate-400 text-sm';
+
+        btnText.innerText = '登录并前往监测端创建档案';
+      }
+    }
+
+    function sendLoginSms() {
+      const phone = document.getElementById('login-phone').value.trim();
+      if (!phone || phone.length < 11) {
+        showToast('请先输入正确的11位手机号码', 'warning');
+        return;
+      }
+      showToast('验证码 882031 已发送至手机 ' + phone, 'success');
+    }
+
+    function handleLoginSubmit() {
+      const phone = document.getElementById('login-phone').value.trim();
+      const code = document.getElementById('login-code').value.trim();
+
+      if (!phone) {
+        showToast('请输入手机号码', 'warning');
+        return;
+      }
+      if (!code) {
+        showToast('请输入短信验证码', 'warning');
+        return;
+      }
+
+      showToast('登录验证通过，正在进入...', 'success');
+      setTimeout(() => {
+        if (currentLoginRole === 'family') {
+          goToScreen('s02-bind');
+        } else {
+          goToScreen('s02');
+        }
+      }, 400);
+    }
+
+    /* =========================================================================
+       6. 监测端老人信息表单与唯一编码生成
+       ========================================================================= */
+    function selectElderRelation(relationName) {
+      document.getElementById('elder-relation-input').value = relationName;
+      document.getElementById('selected-relation-text').innerText = '已选：' + relationName;
+
+      const buttons = document.querySelectorAll('.relation-btn');
+      buttons.forEach(btn => {
+        if (btn.innerText.trim() === relationName || (relationName === '其他亲属' && btn.innerText.trim() === '其他')) {
+          btn.className = 'relation-btn active border-2 border-brand bg-teal-50 text-brand py-2 rounded-xl text-center font-bold';
+        } else {
+          btn.className = 'relation-btn border border-slate-200 bg-slate-50 text-slate-600 py-2 rounded-xl text-center';
+        }
+      });
+      document.getElementById('err-elder-relation').classList.add('hidden');
+    }
+
+    function generateUniqueFamilyCode() {
+      const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+      let codePart = '';
+      for (let i = 0; i < 4; i++) {
+        codePart += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return 'ANSHOU-' + codePart;
+    }
+
+    function handleCreateElderProfile() {
+      const nameInput = document.getElementById('elder-name-input');
+      const ageInput = document.getElementById('elder-age-input');
+      const relationInput = document.getElementById('elder-relation-input');
+      const addressInput = document.getElementById('elder-address-input');
+      const medicalInput = document.getElementById('elder-medical-input');
+      const allergyInput = document.getElementById('elder-allergy-input');
+
+      const nameVal = nameInput.value.trim();
+      const ageVal = ageInput.value.trim();
+      const relationVal = relationInput.value.trim();
+
+      let hasError = false;
+
+      const nameRegex = /^([\u4e00-\u9fa5]{2,10}|[a-zA-Z\s]{2,20})$/;
+      const boxName = document.getElementById('box-elder-name');
+      const errName = document.getElementById('err-elder-name');
+
+      if (!nameRegex.test(nameVal)) {
+        boxName.classList.add('error');
+        errName.classList.remove('hidden');
+        hasError = true;
+      } else {
+        boxName.classList.remove('error');
+        errName.classList.add('hidden');
+      }
+
+      const boxAge = document.getElementById('box-elder-age');
+      const errAge = document.getElementById('err-elder-age');
+      const ageNum = parseInt(ageVal, 10);
+
+      if (!/^\d+$/.test(ageVal) || isNaN(ageNum) || ageNum < 1 || ageNum > 150) {
+        boxAge.classList.add('error');
+        errAge.classList.remove('hidden');
+        hasError = true;
+      } else {
+        boxAge.classList.remove('error');
+        errAge.classList.add('hidden');
+      }
+
+      const errRelation = document.getElementById('err-elder-relation');
+      if (!relationVal) {
+        errRelation.classList.remove('hidden');
+        hasError = true;
+      } else {
+        errRelation.classList.add('hidden');
+      }
+
+      if (hasError) {
+        showToast('请按要求修正表单中的必填错误项', 'warning');
+        return;
+      }
+
+      const newCode = generateUniqueFamilyCode();
+      const profileData = {
+        code: newCode,
+        elderName: nameVal,
+        age: ageNum,
+        relation: relationVal,
+        relationCustom: relationVal,
+        address: addressInput.value.trim() || '未填写真实门牌',
+        medicalHistory: medicalInput.value.trim() || '暂无慢病申报记录',
+        allergyHistory: allergyInput.value.trim() || '无过敏史',
+        status: 'active'
+      };
+
+      registeredFamilies[newCode] = profileData;
+      activeFamilyData = profileData;
+
+      document.getElementById('generated-family-code-display').innerText = newCode;
+      document.getElementById('generated-elder-name-display').innerText = nameVal;
+      document.getElementById('summary-age-relation').innerText = `${ageNum}岁 · ${relationVal}`;
+      document.getElementById('summary-address').innerText = profileData.address;
+      document.getElementById('summary-health').innerText = `${profileData.medicalHistory} / ${profileData.allergyHistory}`;
+
+      syncElderInfoAcrossApp();
+      showToast(`老人档案已创建！家庭编码 ${newCode} 已生成`, 'success');
+      goToScreen('s02-success');
+    }
+
+    function copyGeneratedCode() {
+      const code = document.getElementById('generated-family-code-display').innerText.trim();
+      navigator.clipboard ? navigator.clipboard.writeText(code) : null;
+      showToast(`已复制专属编码：${code}`, 'success');
+    }
+
+    function prefillAndGoToBind() {
+      const code = document.getElementById('generated-family-code-display').innerText.trim();
+      const name = document.getElementById('generated-elder-name-display').innerText.trim();
+      document.getElementById('bind-family-code').value = code;
+      document.getElementById('bind-elder-name').value = name;
+      goToScreen('s02-bind');
+      showToast('已自动填入新生成的家庭编码与姓名', 'info');
+    }
+
+    /* =========================================================================
+       7. 家属端绑定模块 (严格双因子验证)
+       ========================================================================= */
+    function fillDemoCode() {
+      document.getElementById('bind-family-code').value = 'ANSHOU-8891';
+      document.getElementById('bind-elder-name').value = '王秀珍';
+      document.getElementById('bind-failure-banner').classList.add('hidden');
+      showToast('已填入测试数据：ANSHOU-8891 / 王秀珍', 'info');
+    }
+
+    function setRelationTag(text) {
+      document.getElementById('bind-custom-remark').value = text;
+      showToast('已更新称谓：' + text, 'info');
+    }
+
+    function handleFamilyBindSubmit() {
+      const codeInput = document.getElementById('bind-family-code');
+      const nameInput = document.getElementById('bind-elder-name');
+      const remarkInput = document.getElementById('bind-custom-remark');
+
+      const codeVal = codeInput.value.trim().toUpperCase();
+      const nameVal = nameInput.value.trim();
+
+      const boxCode = document.getElementById('box-bind-code');
+      const boxName = document.getElementById('box-bind-name');
+      const errCode = document.getElementById('err-bind-code');
+      const errName = document.getElementById('err-bind-name');
+      const errCodeText = document.getElementById('err-bind-code-text');
+      const errNameText = document.getElementById('err-bind-name-text');
+
+      const failBanner = document.getElementById('bind-failure-banner');
+
+      boxCode.classList.remove('error');
+      boxName.classList.remove('error');
+      errCode.classList.add('hidden');
+      errName.classList.add('hidden');
+      failBanner.classList.add('hidden');
+
+      if (!codeVal) {
+        boxCode.classList.add('error');
+        errCodeText.innerText = '家庭专属编码不能为空';
+        errCode.classList.remove('hidden');
+        showSpecificBindError('【绑定失败】家庭专属编码不能为空，请输入在监测端生成的编码。');
+        return;
+      }
+
+      if (!nameVal) {
+        boxName.classList.add('error');
+        errNameText.innerText = '老人真实姓名不能为空';
+        errName.classList.remove('hidden');
+        showSpecificBindError('【绑定失败】老人真实姓名不能为空，请准确输入监测端建档的姓名。');
+        return;
+      }
+
+      const nameRegex = /^([\u4e00-\u9fa5]{2,10}|[a-zA-Z\s]{2,20})$/;
+      if (!nameRegex.test(nameVal)) {
+        boxName.classList.add('error');
+        errNameText.innerText = '姓名格式不正确（仅限中文汉字或英文字母）';
+        errName.classList.remove('hidden');
+        showSpecificBindError('【绑定失败】老人姓名格式不合规：姓名只允许中文汉字或英文字母。');
+        return;
+      }
+
+      const targetFamily = registeredFamilies[codeVal];
+
+      if (!targetFamily) {
+        boxCode.classList.add('error');
+        showSpecificBindError(`【绑定失败】未查询到家庭编码为「${codeVal}」的档案。请检查编码是否输入正确或前往监测端建档。`);
+        return;
+      }
+
+      if (targetFamily.elderName.toLowerCase() !== nameVal.toLowerCase()) {
+        boxName.classList.add('error');
+        showSpecificBindError(`【绑定失败】老人姓名与该家庭档案不匹配！系统查询到编码「${codeVal}」登记的姓名并非「${nameVal}」。请核对长辈建档身份证姓名。`);
+        return;
+      }
+
+      activeFamilyData = targetFamily;
+      if (remarkInput.value.trim()) {
+        activeFamilyData.relationCustom = remarkInput.value.trim();
+      }
+
+      syncElderInfoAcrossApp();
+
+      showToast('🎉 身份双重核验成功！正在进入家属端守护首页...', 'success');
+      setTimeout(() => {
+        goToScreen('s03');
+      }, 500);
+    }
+
+    function showSpecificBindError(reasonText) {
+      const failBanner = document.getElementById('bind-failure-banner');
+      const failReason = document.getElementById('bind-failure-reason');
+      failReason.innerText = reasonText;
+      failBanner.classList.remove('hidden');
+      showToast('绑定未通过，请查看具体原因', 'warning');
+    }
+
+    /* =========================================================================
+       8. 真实摄像头与姿态检测状态控制
+       ========================================================================= */
+    let cameraStream = null;
+    let cameraAnimFrameId = null;
+    let cameraAnalysisInterval = null;
+    let isStartingCamera = false;
+    let lastPoseStatus = '正常';
+
+    function setPoseBadge(status) {
+      const poseBadge = document.getElementById('pose-status');
+      if (!poseBadge) return;
+
+      if (status === '正常') {
+        poseBadge.innerText = '正常';
+        poseBadge.className = 'text-emerald-700 bg-emerald-100 font-bold px-2 py-0.5 rounded text-[11px] border border-emerald-200';
+      } else if (status === '异常') {
+        poseBadge.innerText = '异常';
+        poseBadge.className = 'text-rose-700 bg-rose-100 font-bold px-2 py-0.5 rounded text-[11px] border border-rose-200 animate-pulse';
+      } else if (status === '已停止') {
+        poseBadge.innerText = '已停止';
+        poseBadge.className = 'text-slate-500 bg-slate-100 font-medium px-2 py-0.5 rounded text-[11px]';
+      } else {
+        poseBadge.innerText = '未启动';
+        poseBadge.className = 'text-slate-500 bg-slate-100 font-medium px-2 py-0.5 rounded text-[11px]';
+      }
+    }
+
+    function setRuntimeState(state, reasonMsg = '') {
+      const statusPill = document.getElementById('camera-status-pill');
+      const runtimeStatus = document.getElementById('camera-runtime-status');
+      const failReasonEl = document.getElementById('camera-fail-reason');
+
+      if (state === 'running') {
+        if (statusPill) {
+          statusPill.innerText = '检测中';
+          statusPill.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+        }
+        if (runtimeStatus) {
+          runtimeStatus.innerText = '正常 (运行中)';
+          runtimeStatus.className = 'font-bold text-emerald-600';
+        }
+        if (failReasonEl) {
+          failReasonEl.classList.add('hidden');
+        }
+      } else if (state === 'failed') {
+        if (statusPill) {
+          statusPill.innerText = '启动失败';
+          statusPill.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800';
+        }
+        if (runtimeStatus) {
+          runtimeStatus.innerText = '启动失败';
+          runtimeStatus.className = 'font-bold text-danger';
+        }
+        if (failReasonEl) {
+          failReasonEl.innerText = reasonMsg || '未获得摄像头授权或被拒绝';
+          failReasonEl.classList.remove('hidden');
+        }
+      } else {
+        if (statusPill) {
+          statusPill.innerText = '已停止';
+          statusPill.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+        }
+        if (runtimeStatus) {
+          runtimeStatus.innerText = '停止 (已停止)';
+          runtimeStatus.className = 'font-bold text-slate-600';
+        }
+        if (failReasonEl) {
+          failReasonEl.classList.add('hidden');
+        }
+      }
+    }
+
+    async function startCameraDetection(isAuto = false) {
+      if (cameraStream) return;
+      isStartingCamera = true;
+
+      const video = document.getElementById('fall-camera-video');
+      const placeholder = document.getElementById('camera-placeholder');
+      const startBtn = document.getElementById('camera-start-btn');
+      const stopBtn = document.getElementById('camera-stop-btn');
+      const statusPill = document.getElementById('camera-status-pill');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        isStartingCamera = false;
+        setRuntimeState('failed', '当前浏览器不支持本地摄像头');
+        setPoseBadge('未启动');
+        if (!isAuto) {
+          showToast('当前环境不支持或已禁用真实摄像头接入', 'warning');
+        }
+        return;
+      }
+
+      try {
+        statusPill.innerText = '启动中...';
+        statusPill.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+
+        video.srcObject = cameraStream;
+        video.style.display = 'block';
+        placeholder.style.display = 'none';
+
+        startBtn.disabled = true;
+        startBtn.classList.add('opacity-50');
+        stopBtn.disabled = false;
+        stopBtn.classList.remove('opacity-50');
+
+        setRuntimeState('running');
+        setPoseBadge('正常');
+
+        showToast(isAuto ? '已自动唤起客厅摄像头姿态检测' : '真实摄像头已启动，端侧分析中', 'success');
+        startPoseRenderLoop();
+      } catch (err) {
+        console.warn('Camera access rejected or unavailable:', err);
+        let reason = '未获得摄像头授权或被拒绝';
+        if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+          reason = '未检测到可用的视频输入设备';
+        } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+          reason = '摄像头正被其他应用占用';
+        }
+        setRuntimeState('failed', reason);
+        setPoseBadge('未启动');
+
+        startBtn.disabled = false;
+        startBtn.classList.remove('opacity-50');
+        stopBtn.disabled = true;
+        stopBtn.classList.add('opacity-50');
+
+        showToast(isAuto ? '辅助摄像头未能自启动：' + reason + '，可手动重试' : '摄像头启动失败：' + reason, 'warning');
+      } finally {
+        isStartingCamera = false;
+      }
+    }
+
+    function requestStopCameraDetection() {
+      const skipConfirm = localStorage.getItem('anshou_skip_stop_camera_confirm') === 'true';
+      if (skipConfirm) {
+        executeCompleteStopCamera();
+      } else {
+        openStopCameraModal();
+      }
+    }
+
+    function openStopCameraModal() {
+      const modal = document.getElementById('camera-stop-modal');
+      const checkbox = document.getElementById('skip-confirm-checkbox');
+      if (checkbox) checkbox.checked = false;
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function cancelStopCameraModal() {
+      const modal = document.getElementById('camera-stop-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+      showToast('已取消，摄像头检测继续保持运行', 'info');
+    }
+
+    function confirmStopCameraModal() {
+      const modal = document.getElementById('camera-stop-modal');
+      const checkbox = document.getElementById('skip-confirm-checkbox');
+
+      if (checkbox && checkbox.checked) {
+        try {
+          localStorage.setItem('anshou_skip_stop_camera_confirm', 'true');
+        } catch (e) {
+          console.warn('Storage save failed:', e);
+        }
+      }
+
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      executeCompleteStopCamera();
+    }
+
+    function executeCompleteStopCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => {
+          try {
+            track.stop();
+          } catch (e) {
+            console.warn('Track stop error:', e);
+          }
+        });
+        cameraStream = null;
+      }
+
+      if (cameraAnimFrameId) {
+        cancelAnimationFrame(cameraAnimFrameId);
+        cameraAnimFrameId = null;
+      }
+
+      if (cameraAnalysisInterval) {
+        clearInterval(cameraAnalysisInterval);
+        cameraAnalysisInterval = null;
+      }
+
+      const video = document.getElementById('fall-camera-video');
+      const placeholder = document.getElementById('camera-placeholder');
+      const startBtn = document.getElementById('camera-start-btn');
+      const stopBtn = document.getElementById('camera-stop-btn');
+      const canvas = document.getElementById('fall-camera-overlay');
+
+      if (video) {
+        video.pause();
+        video.srcObject = null;
+        video.style.display = 'none';
+      }
+
+      if (placeholder) {
+        placeholder.style.display = 'block';
+      }
+
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+
+      startBtn.disabled = false;
+      startBtn.classList.remove('opacity-50');
+      stopBtn.disabled = true;
+      stopBtn.classList.add('opacity-50');
+
+      setRuntimeState('stopped');
+      setPoseBadge('已停止');
+
+      showToast('摄像头硬件流已彻底释放，检测已停止', 'info');
+    }
+
+    function startPoseRenderLoop() {
+      const canvas = document.getElementById('fall-camera-overlay');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      let tick = 0;
+
+      function renderFrame() {
+        if (!cameraStream) return;
+
+        if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) {
+          canvas.width = canvas.clientWidth || 320;
+          canvas.height = canvas.clientHeight || 180;
+        }
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        tick += 0.05;
+
+        const simulatedTilt = 15 + Math.sin(tick * 0.7) * 28;
+        const isAbnormal = simulatedTilt > 38;
+
+        if (isAbnormal) {
+          if (lastPoseStatus !== '异常') {
+            lastPoseStatus = '异常';
+            setPoseBadge('异常');
+            triggerSimulatedFallAlert();
+          }
+          ctx.strokeStyle = '#D9383A';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(canvas.width * 0.2, canvas.height * 0.2, canvas.width * 0.6, canvas.height * 0.65);
+
+          ctx.fillStyle = 'rgba(217, 56, 58, 0.9)';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.fillText('端侧AI骨架: 疑似倾斜异常', canvas.width * 0.22, canvas.height * 0.28);
+        } else {
+          if (lastPoseStatus !== '正常') {
+            lastPoseStatus = '正常';
+            setPoseBadge('正常');
+          }
+          ctx.strokeStyle = '#147D73';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(canvas.width * 0.25, canvas.height * 0.15, canvas.width * 0.5, canvas.height * 0.7);
+
+          ctx.fillStyle = 'rgba(20, 125, 115, 0.9)';
+          ctx.font = '11px sans-serif';
+          ctx.fillText('端侧AI骨架: 姿态正常', canvas.width * 0.28, canvas.height * 0.24);
+        }
+
+        cameraAnimFrameId = requestAnimationFrame(renderFrame);
+      }
+
+      cameraAnimFrameId = requestAnimationFrame(renderFrame);
+    }
+
+    function triggerSimulatedFallAlert() {
+      const alertCard = document.getElementById('home-alert-card');
+      const timeSpan = document.getElementById('camera-alert-time');
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+      if (timeSpan) timeSpan.innerText = `检测时刻：${timeStr} (本地AI姿态分析)`;
+      if (alertCard) alertCard.classList.remove('hidden');
+    }
+
+    function dismissCameraAlert() {
+      document.getElementById('home-alert-card').classList.add('hidden');
+      showToast('已确认本地预警消息', 'info');
+    }
+
+    function simulateCallElder() {
+      showToast(`正在向老人 ${activeFamilyData.elderName} 拨打核实电话...`, 'success');
+    }
+
+    /* =========================================================================
+       9. 「我的」页面与「老人信息详情与编辑」(S14) 联动逻辑
+       ========================================================================= */
+    function copyFamilyCodeFromProfile() {
+      const code = activeFamilyData.code || 'ANSHOU-8891';
+      navigator.clipboard ? navigator.clipboard.writeText(code) : null;
+      showToast(`已复制家庭编码：${code}`, 'success');
+    }
+
+    function copyDetailCode() {
+      const code = document.getElementById('detail-elder-code').innerText.trim();
+      navigator.clipboard ? navigator.clipboard.writeText(code) : null;
+      showToast(`已复制家庭专属看护编码：${code}`, 'success');
+    }
+
+    function syncElderInfoAcrossApp() {
+      const name = activeFamilyData.elderName || '王秀珍';
+      const age = activeFamilyData.age || 76;
+      const relation = activeFamilyData.relation || '父母';
+      const relationCustom = activeFamilyData.relationCustom || `${relation} (${name.slice(-2)}阿姨)`;
+      const address = activeFamilyData.address || '阳光水岸花园 12栋2单元601室';
+      const code = activeFamilyData.code || 'ANSHOU-8891';
+      const medical = activeFamilyData.medicalHistory || '暂无病史';
+      const allergy = activeFamilyData.allergyHistory || '无特殊过敏';
+
+      // 1. 同步老人端大字模式首页 S10
+      const elderGreetingEl = document.getElementById('elder-main-greeting');
+      if (elderGreetingEl) elderGreetingEl.innerText = `您好，${name.length > 2 ? name.slice(-2) : name}阿姨`;
+
+      // 2. 同步首页 S03
+      const avatarEl = document.getElementById('home-avatar-name');
+      if (avatarEl) avatarEl.innerText = name.length > 2 ? name.slice(-2) : name;
+      const titleEl = document.getElementById('home-elder-title');
+      if (titleEl) titleEl.innerText = `${name}阿姨 · 客厅检测中`;
+      const subtitleEl = document.getElementById('home-relation-subtitle');
+      if (subtitleEl) subtitleEl.innerText = `早上好，张先生 (${relation} · 守护人)`;
+      const addressBannerEl = document.getElementById('home-address-banner');
+      if (addressBannerEl) addressBannerEl.innerText = address;
+
+      // 3. 同步「我的」页面 S13
+      const profNameEl = document.getElementById('profile-elder-name');
+      if (profNameEl) profNameEl.innerText = `${name} 阿姨`;
+      const profAgeEl = document.getElementById('profile-elder-age');
+      if (profAgeEl) profAgeEl.innerText = `${age} 岁`;
+      const profRelEl = document.getElementById('profile-elder-relation');
+      if (profRelEl) profRelEl.innerText = relationCustom || relation;
+      const profHealthEl = document.getElementById('profile-elder-health');
+      if (profHealthEl) profHealthEl.innerText = medical.split('，')[0] || medical;
+      const profCodeEl = document.getElementById('profile-family-code-display');
+      if (profCodeEl) profCodeEl.innerText = code;
+      const profAddrEl = document.getElementById('profile-family-address-display');
+      if (profAddrEl) profAddrEl.innerText = address;
+
+      // 4. 同步详情页 S14 核心字段
+      renderElderProfileDetails();
+    }
+
+    function renderElderProfileDetails() {
+      const d = activeFamilyData;
+      document.getElementById('detail-elder-code').innerText = d.code || 'ANSHOU-8891';
+
+      document.getElementById('view-detail-name').innerText = d.elderName;
+      document.getElementById('view-detail-age').innerText = `${d.age} 岁`;
+      document.getElementById('view-detail-relation').innerText = `${d.relation} (${d.relationCustom || d.relation})`;
+      document.getElementById('view-detail-relation-tag').innerText = `已设：${d.relation}`;
+      document.getElementById('view-detail-address').innerText = d.address || '未填写真实门牌';
+
+      const medContainer = document.getElementById('view-detail-medical');
+      if (medContainer) {
+        medContainer.innerHTML = '';
+        const items = (d.medicalHistory || '暂无慢病申报').split(/[,，]/);
+        items.forEach(item => {
+          if (!item.trim()) return;
+          const span = document.createElement('span');
+          span.className = 'bg-teal-50 text-brand px-2 py-0.5 rounded text-[11px] font-medium border border-teal-200';
+          span.innerText = item.trim();
+          medContainer.appendChild(span);
+        });
+      }
+
+      const allergyContainer = document.getElementById('view-detail-allergy');
+      if (allergyContainer) {
+        allergyContainer.innerHTML = `<span class="bg-rose-50 text-rose-700 px-2 py-0.5 rounded text-[11px] font-medium border border-rose-200">${d.allergyHistory || '无过敏史'}</span>`;
+      }
+
+      document.getElementById('input-detail-name').value = d.elderName;
+      document.getElementById('input-detail-age').value = d.age;
+      document.getElementById('input-detail-relation').value = d.relation;
+      document.getElementById('input-detail-relation-custom').value = d.relationCustom || d.relation;
+      document.getElementById('input-detail-address').value = d.address || '';
+      document.getElementById('input-detail-medical').value = d.medicalHistory || '';
+      document.getElementById('input-detail-allergy').value = d.allergyHistory || '';
+
+      selectDetailRelation(d.relation, false);
+    }
+
+    function toggleElderEditMode() {
+      if (isElderEditMode) {
+        saveElderProfileChanges();
+      } else {
+        enterElderEditMode();
+      }
+    }
+
+    function enterElderEditMode() {
+      isElderEditMode = true;
+      document.querySelectorAll('.view-mode-item').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.edit-mode-item').forEach(el => el.classList.remove('hidden'));
+
+      const btn = document.getElementById('elder-edit-toggle-btn');
+      const btnText = document.getElementById('elder-edit-btn-text');
+      btn.className = 'text-xs font-semibold px-3 py-1.5 rounded-xl bg-brand text-white shadow-sm active:scale-95 transition';
+      btnText.innerText = '保存修改';
+    }
+
+    function cancelElderProfileEdit() {
+      isElderEditMode = false;
+      document.querySelectorAll('.view-mode-item').forEach(el => el.classList.remove('hidden'));
+      document.querySelectorAll('.edit-mode-item').forEach(el => el.classList.add('hidden'));
+
+      const btn = document.getElementById('elder-edit-toggle-btn');
+      const btnText = document.getElementById('elder-edit-btn-text');
+      btn.className = 'text-xs font-semibold px-3 py-1.5 rounded-xl bg-teal-50 text-brand border border-teal-200 hover:bg-teal-100 active:scale-95 transition';
+      btnText.innerText = '编辑资料';
+
+      document.getElementById('err-detail-name').classList.add('hidden');
+      document.getElementById('err-detail-age').classList.add('hidden');
+      document.getElementById('box-detail-name').classList.remove('error');
+      document.getElementById('box-detail-age').classList.remove('error');
+
+      renderElderProfileDetails();
+      showToast('已取消编辑并恢复原始档案', 'info');
+    }
+
+    function selectDetailRelation(relName, triggerToast = true) {
+      document.getElementById('input-detail-relation').value = relName;
+      const btns = document.querySelectorAll('.detail-rel-btn');
+      btns.forEach(btn => {
+        if (btn.innerText.trim() === relName || (relName === '其他亲属' && btn.innerText.trim() === '其他')) {
+          btn.className = 'detail-rel-btn active border-2 border-brand bg-teal-50 text-brand py-1.5 rounded-xl text-center font-bold';
+        } else {
+          btn.className = 'detail-rel-btn border border-slate-200 bg-slate-50 text-slate-600 py-1.5 rounded-xl text-center';
+        }
+      });
+      if (triggerToast) {
+        document.getElementById('input-detail-relation-custom').value = relName;
+      }
+    }
+
+    function saveElderProfileChanges() {
+      const nameInput = document.getElementById('input-detail-name');
+      const ageInput = document.getElementById('input-detail-age');
+      const relInput = document.getElementById('input-detail-relation');
+      const relCustomInput = document.getElementById('input-detail-relation-custom');
+      const addrInput = document.getElementById('input-detail-address');
+      const medInput = document.getElementById('input-detail-medical');
+      const allergyInput = document.getElementById('input-detail-allergy');
+
+      const nameVal = nameInput.value.trim();
+      const ageVal = ageInput.value.trim();
+      const relVal = relInput.value.trim() || '父母';
+      const relCustomVal = relCustomInput.value.trim() || relVal;
+      const addrVal = addrInput.value.trim();
+      const medVal = medInput.value.trim();
+      const allergyVal = allergyInput.value.trim();
+
+      let hasError = false;
+
+      const nameRegex = /^([\u4e00-\u9fa5]{2,10}|[a-zA-Z\s]{2,20})$/;
+      const boxName = document.getElementById('box-detail-name');
+      const errName = document.getElementById('err-detail-name');
+
+      if (!nameRegex.test(nameVal)) {
+        boxName.classList.add('error');
+        errName.classList.remove('hidden');
+        hasError = true;
+      } else {
+        boxName.classList.remove('error');
+        errName.classList.add('hidden');
+      }
+
+      const boxAge = document.getElementById('box-detail-age');
+      const errAge = document.getElementById('err-detail-age');
+      const ageNum = parseInt(ageVal, 10);
+
+      if (!/^\d+$/.test(ageVal) || isNaN(ageNum) || ageNum < 1 || ageNum > 150) {
+        boxAge.classList.add('error');
+        errAge.classList.remove('hidden');
+        hasError = true;
+      } else {
+        boxAge.classList.remove('error');
+        errAge.classList.add('hidden');
+      }
+
+      if (hasError) {
+        showToast('请修正档案表单中的错误项后再保存', 'warning');
+        return;
+      }
+
+      activeFamilyData.elderName = nameVal;
+      activeFamilyData.age = ageNum;
+      activeFamilyData.relation = relVal;
+      activeFamilyData.relationCustom = relCustomVal;
+      activeFamilyData.address = addrVal || '未填写真实门牌';
+      activeFamilyData.medicalHistory = medVal || '暂无慢病申报记录';
+      activeFamilyData.allergyHistory = allergyVal || '无特殊过敏史';
+
+      if (registeredFamilies[activeFamilyData.code]) {
+        registeredFamilies[activeFamilyData.code] = { ...activeFamilyData };
+      }
+
+      isElderEditMode = false;
+      document.querySelectorAll('.view-mode-item').forEach(el => el.classList.remove('hidden'));
+      document.querySelectorAll('.edit-mode-item').forEach(el => el.classList.add('hidden'));
+
+      const btn = document.getElementById('elder-edit-toggle-btn');
+      const btnText = document.getElementById('elder-edit-btn-text');
+      btn.className = 'text-xs font-semibold px-3 py-1.5 rounded-xl bg-teal-50 text-brand border border-teal-200 hover:bg-teal-100 active:scale-95 transition';
+      btnText.innerText = '编辑资料';
+
+      syncElderInfoAcrossApp();
+      showToast('老人档案信息已更新成功！', 'success');
+    }
+
+    // 初始化运行：直接打开老人端大字关怀首页 S10
+    window.addEventListener('DOMContentLoaded', () => {
+      syncElderInfoAcrossApp();
+      goToScreen('s10');
+    });
+  </script>
+
+
+</body></html>
